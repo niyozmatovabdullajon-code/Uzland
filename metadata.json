@@ -1,0 +1,6 @@
+{
+  "name": "MENMAN",
+  "description": "Nursuxdan Farg'onagacha 20 bosqichli Neo-Uzbek sarguzasht o'yini.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
