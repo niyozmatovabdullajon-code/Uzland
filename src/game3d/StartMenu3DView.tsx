@@ -1,3 +1,4 @@
+import {traveler} from './traveler';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -6,7 +7,7 @@ import { createProceduralTextures } from './textures';
 import {
   createBush3D,
   createCarvedGate3D,
-  createHero3D,
+
   createMulberryTree3D,
   createStreetLamp3D,
   createWoodenBridge3D,
@@ -213,21 +214,6 @@ export const StartMenu3DView: React.FC<StartMenu3DViewProps> = ({
       worldGroup.add(bush);
     }
 
-    // Distant Fergana Mountain Ring
-    const mountainRockMat = new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 });
-    const snowCapMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
-    for (let i = 0; i < 16; i++) {
-      const x = -115 + i * 16;
-      const z = -115 - (i % 3) * 18;
-      const h = 24 + (i % 4) * 9;
-      const r = 18 + (i % 3) * 6;
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mountainRockMat);
-      peak.position.set(x, h / 2 - 0.5, z);
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.36, h * 0.36, 7), snowCapMat);
-      cap.position.set(x, h * 0.81, z);
-      worldGroup.add(peak, cap);
-    }
-
     // Iconic Nursux Carved Wooden Gate & Earthen Paxsa Walls
     const gate = createCarvedGate3D(textures);
     gate.position.set(-1.1, 0, -8.5);
@@ -394,7 +380,7 @@ export const StartMenu3DView: React.FC<StartMenu3DViewProps> = ({
     }
 
     // Live Hero Character (on left side so right glass card stays completely clear on desktop!)
-    const hero = createHero3D(textures);
+    const hero = traveler(textures);
     hero.root.position.set(-1.75, 0, 0.75);
     hero.root.rotation.y = 0.28;
     scene.add(hero.root);
@@ -540,25 +526,14 @@ export const StartMenu3DView: React.FC<StartMenu3DViewProps> = ({
         heroYawOffset = THREE.MathUtils.damp(heroYawOffset, Math.sin(elapsed * 0.55) * 0.24, 2.2, dt);
       }
       hero.root.rotation.y = 0.3 + heroYawOffset;
-      hero.bodyPivot.position.y = 0.88 + Math.sin(elapsed * 2.4) * 0.02;
-      hero.headPivot.rotation.y = Math.sin(elapsed * 1.1) * 0.12;
-      hero.headPivot.rotation.z = Math.sin(elapsed * 1.7) * 0.04;
-      hero.leftArmPivot.rotation.z = 0.12 + Math.sin(elapsed * 2.0) * 0.04;
-      hero.leftElbowPivot.rotation.x = -0.18;
-      hero.rightArmPivot.rotation.x = -2.15 + Math.sin(elapsed * 5.2) * 0.08;
-      hero.rightArmPivot.rotation.z = -0.32;
-      hero.rightElbowPivot.rotation.x = -0.38;
-      hero.rightElbowPivot.rotation.z = Math.sin(elapsed * 5.2) * 0.34;
-      hero.leftKneePivot.rotation.x = 0.04;
-      hero.rightKneePivot.rotation.x = 0.04;
-
+      hero.pose(elapsed,dt,0,false,false,0, .83 * THREE.MathUtils.smoothstep(elapsed,.4,1) * (1-THREE.MathUtils.smoothstep(elapsed,2,2.8)));
       // Responsive Camera Framing (keeps Hero clear on desktop left, upper half on mobile)
       const isWide = container.clientWidth >= 900;
       const targetCamX = (isWide ? -0.35 : -1.65) + Math.sin(elapsed * 0.35) * 0.22;
       const targetCamY = (isWide ? 1.62 : 1.55) + Math.sin(elapsed * 0.5) * 0.06;
-      const targetCamZ = isWide ? 4.45 : 4.85;
+      const targetCamZ = isWide ? 4.45 : 4.16;
       const lookX = isWide ? -0.55 : -1.72;
-      const lookY = isWide ? 1.32 : 0.75;
+      const lookY = isWide ? 1.32 : -0.16;
 
       camera.position.set(targetCamX, targetCamY, targetCamZ);
       camera.lookAt(lookX, lookY, -2.5);
