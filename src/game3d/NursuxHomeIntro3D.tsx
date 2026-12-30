@@ -312,7 +312,9 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
       hero.root.position.set(f.x, 0.061, f.z);
       hero.root.rotation.y = f.yaw;
       grandma.root.rotation.y = f.turn;
-      hero.pose(t, dt, speed, false, false, f.hug);
+      const footfall = hero.pose(t, dt, speed, false, false, f.hug, 0, t > 4.85 && t < 5.76);
+      if (speed > 0.2 && f.hug === 0 && f.reach === 0) hero.walk('home', speed, dt);
+      if (footfall) playSound('step', mutedRef.current);
       grandma.pose(t, dt, 0, false, false, f.hug, THREE.MathUtils.smoothstep(t, 6.5, 7.2));
       // Offset the two shoulder lines so the heads pass side by side.
       for (const i of [0, 1]) {
