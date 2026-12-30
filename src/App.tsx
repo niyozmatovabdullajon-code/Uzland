@@ -1,3 +1,4 @@
+import { loadPlayer, savePlayer, nextStage } from './game/playerSave';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import {
   Zap,
@@ -105,14 +106,16 @@ function formatSec(sec: number): string {
 }
 
 export default function App() {
+  const [saved] = useState(loadPlayer);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [screen, setScreen] = useState<ScreenState>('intro');
-  const [playerName, setPlayerName] = useState('');
-  const [gender, setGender] = useState<Gender>('boy');
-  const [coins, setCoins] = useState(50);
+  const [playerName, setPlayerName] = useState(saved.playerName);
+  const [gender, setGender] = useState<Gender>(saved.gender);
+  const [coins, setCoins] = useState(saved.coins);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [outfit, setOutfit] = useState<Outfit>('classic');
-  const [speedBoosted, setSpeedBoosted] = useState(false);
-  const [muted, setMuted] = useState(false);
+  const [outfit, setOutfit] = useState<Outfit>(saved.outfit);
+  const [speedBoosted, setSpeedBoosted] = useState(saved.speedBoosted);
+  const [muted, setMuted] = useState(saved.muted);
 
   const [missionPhase, setMissionPhase] = useState<MissionPhase>('find_oqsoqol');
   const [runKey, setRunKey] = useState(0);
@@ -460,6 +463,24 @@ export default function App() {
     setScreen('stage_fergana');
   }, []);
 
+  const resumeIndex = nextStage(ferganaCompletedStages, DISTRICTS.length);
+  const destination = DISTRICTS[resumeIndex];
+  const enterStage = (idx: number) => {
+    if (idx === 0) {
+      resetRunState();
+      setScreen('game');
+    } else if (idx === 1) startStage2('road');
+    else if (idx === 2) startStage3('village_road');
+    else if (idx === 3) startStage4('tug_intro');
+    else if (idx === 4) startStage4('beshariq_escape');
+    else if (idx === 5) startStage6('highway');
+    else startFerganaStage(idx);
+  };
+
+  useEffect(() => {
+    setSaveFailed(!savePlayer({ playerName, gender, coins, outfit, speedBoosted, muted }));
+  }, [playerName, gender, coins, outfit, speedBoosted, muted]);
+
   const handleAdminUnlockAll = useCallback(() => {
     setAdminKeysUnlocked(true);
     setOutfit('chopon');
@@ -591,7 +612,7 @@ export default function App() {
           <div className="pointer-events-none absolute inset-0 z-20 flex items-end lg:items-center justify-center lg:justify-end p-3 sm:p-6 lg:pr-12">
             <div
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.72)' }}
-              className="pointer-events-auto w-full max-w-md rounded-3xl border border-white/25 p-5 sm:p-6 space-y-4 shadow-2xl"
+              className="pointer-events-auto w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl border border-white/25 p-5 sm:p-6 space-y-4 shadow-2xl"
             >
               <div className="space-y-1">
                 <p className="text-xs font-bold text-amber-300 tracking-wide">
@@ -663,6 +684,32 @@ export default function App() {
                 </button>
               </div>
 
+              {saveFailed && <p role="status" className="text-amber-200">
+                {lang === 'uz' ? 'Bu qurilmada profil saqlanmadi.' : 'Could not save your profile on this device.'}
+              </p>}
+              {ferganaCompletedStages.length > 0 && (
+                <button
+                  className="w-full rounded-2xl border border-teal-300/50 bg-teal-950/90 p-4 text-left text-white hover:bg-teal-900"
+                  onClick={() => {
+                    if (!destination) return setShowPassportModal(true);
+                    if (!playerName.trim()) setPlayerName('Abdulla');
+                    enterStage(resumeIndex);
+                  }}
+                >
+                  <span className="flex justify-between text-sm text-teal-200">
+                    <span>{lang === 'uz' ? 'Sayohat' : 'Journey'} · {ferganaCompletedStages.length}/{DISTRICTS.length}</span>
+                    <span>🪙 {coins}</span>
+                  </span>
+                  <span className="my-2 block h-1.5 overflow-hidden rounded-full bg-white/15">
+                    <span className="block h-full bg-teal-300" style={{ width: (100 * ferganaCompletedStages.length / DISTRICTS.length) + '%' }} />
+                  </span>
+                  <span className="font-bold">
+                    {destination
+                      ? (lang === 'uz' ? 'Davom etish · ' + destination.nameUz : 'Continue · ' + destination.nameEn)
+                      : (lang === 'uz' ? 'Turist pasportini ochish' : 'Open tourist passport')} →
+                  </span>
+                </button>
+              )}
               <button
                 onClick={() => {
                   if (!playerName.trim()) setPlayerName('Abdulla');
@@ -2909,17 +2956,7 @@ export default function App() {
           lang={lang}
           completedStages={ferganaCompletedStages}
           onClose={() => setShowPassportModal(false)}
-          onJumpToStage={(idx) => {
-            if (idx === 0) {
-              resetRunState();
-              setScreen('game');
-            } else if (idx === 1) startStage2('road');
-            else if (idx === 2) startStage3('village_road');
-            else if (idx === 3) startStage4('tug_intro');
-            else if (idx === 4) startStage4('beshariq_escape');
-            else if (idx === 5) startStage6('highway');
-            else startFerganaStage(idx);
-          }}
+          onJumpToStage={enterStage}
         />
       )}
     </div>
