@@ -1,3 +1,5 @@
+import { wovenBand } from './needlework.ts';
+import { leg, stride } from './stride.ts';
 import * as T from 'three';
 import type { GameTextures } from './textures';
 import type { Gender, Outfit } from '../game/types';
@@ -40,6 +42,8 @@ export function traveler(tx: GameTextures, elder = false) {
     coat = mat(elder ? '#783048' : '#176477'),
     scarf = mat('#f6ead9'),
     shoes = mat('#3b2b25');
+  const sash = wovenBand(17),
+    cuff = wovenBand(9);
   const sphere = new T.SphereGeometry(1, 16, 12);
   function joint(p: T.Object3D, x: number, y: number, z: number) {
     const g = new T.Group();
@@ -103,6 +107,45 @@ export function traveler(tx: GameTextures, elder = false) {
     ]),
     coat,
   );
+  if (!elder) {
+    mesh(
+      body,
+      contour([
+        [-0.082, 0.214, 0.159],
+        [-0.048, 0.21, 0.154],
+      ]),
+      sash,
+    );
+    mesh(
+      body,
+      contour([
+        [0.49, 0.089, 0.082],
+        [0.542, 0.078, 0.074],
+      ]),
+      cuff,
+    );
+    for (const side of [-1, 1]) {
+      line(
+        body,
+        gold,
+        0.0036,
+        [side * 0.046, 0.105, 0.131],
+        [side * 0.047, 0.23, 0.115],
+        [side * 0.058, 0.356, 0.121],
+        [side * 0.084, 0.44, 0.109],
+        [side * 0.074, 0.5, 0.06],
+      );
+      line(
+        body,
+        gold,
+        0.003,
+        [side * 0.136, 0.108, -0.084],
+        [side * 0.114, 0.262, -0.086],
+        [side * 0.15, 0.412, -0.084],
+        [side * 0.15, 0.465, -0.064],
+      );
+    }
+  }
   if (elder) {
     mesh(
       body,
@@ -127,10 +170,10 @@ export function traveler(tx: GameTextures, elder = false) {
   mesh(
     body,
     contour([
-      [0.048, 0.183, 0.132],
-      [0.094, 0.175, 0.127],
+      [0.038, 0.19, 0.137],
+      [0.104, 0.181, 0.131],
     ]),
-    elder ? ivory : gold,
+    elder ? ivory : sash,
   );
   line(body, gold, 0.006, [0, 0.1, 0.127], [0, 0.29, 0.128], [0, 0.45, 0.119]);
   for (const side of [-1, 1])
@@ -266,17 +309,18 @@ export function traveler(tx: GameTextures, elder = false) {
   );
   badge.visible = false;
   const limbs = [-1, 1].map((side) => {
-    const hip = joint(pelvis, side * 0.094, 0, 0),
+    const hip = joint(pelvis, side * 0.079, 0, 0),
       knee = joint(hip, 0, -0.416, 0),
       ankle = joint(knee, 0, -0.392, 0);
+    ankle.name = side < 0 ? 'right-ankle' : 'left-ankle';
     mesh(
       hip,
       contour([
         [-0.438, 0.064, 0.067],
         [-0.39, 0.073, 0.085],
-        [-0.25, 0.083, 0.09],
-        [-0.09, 0.097, 0.105],
-        [0, 0.092, 0.098],
+        [-0.25, 0.076, 0.09],
+        [-0.09, 0.084, 0.105],
+        [0, 0.085, 0.098],
       ]),
       pants,
     );
@@ -285,7 +329,7 @@ export function traveler(tx: GameTextures, elder = false) {
       contour([
         [-0.4, 0.055, 0.06],
         [-0.31, 0.06, 0.072],
-        [-0.15, 0.077, 0.086, -0.008],
+        [-0.15, 0.069, 0.086, -0.008],
         [0, 0.067, 0.078],
         [0.037, 0.06, 0.061],
       ]),
@@ -293,6 +337,7 @@ export function traveler(tx: GameTextures, elder = false) {
     );
     oval(ankle, shoes, 0, -0.013, 0.049, 0.072, 0.055, 0.142);
     oval(ankle, dark, 0, -0.049, 0.049, 0.073, 0.023, 0.144);
+    line(ankle, shoes, 0.007, [-0.053, 0.016, 0.079], [0, 0.037, 0.09], [0.053, 0.016, 0.079]);
     const upper = joint(body, side * 0.198, 0.437, 0),
       lower = joint(upper, 0, -0.293, 0),
       hand = joint(lower, 0, -0.268, 0);
@@ -320,9 +365,9 @@ export function traveler(tx: GameTextures, elder = false) {
       lower,
       contour([
         [-0.266, 0.045, 0.043],
-        [-0.244, 0.046, 0.046],
+        [-0.228, 0.049, 0.049],
       ]),
-      gold,
+      cuff,
     );
     oval(hand, skin, 0, -0.048, 0, 0.034, 0.066, 0.046);
     oval(hand, skin, -side * 0.022, -0.048, 0.036, 0.016, 0.04, 0.016).rotation.x = -0.4;
@@ -363,60 +408,69 @@ export function traveler(tx: GameTextures, elder = false) {
       weight,
     );
   }
-  let phase = 0,
-    pace = 0;
-  function pose(t: number, dt: number, speed = 0, jump = false, hide = false, hug = 0, wave = 0) {
-    pace = T.MathUtils.damp(pace, Math.min(speed / 1.55, 1), 12, dt);
-    const run = T.MathUtils.smoothstep(speed, 2, 5);
-    phase += dt * Math.min(15, speed * 4.72);
-    const swing = Math.sin(phase) * pace;
-    let floor = 0;
-    pelvis.position.y =
-      0.88 - (hide ? 0.34 : 0) + pace * (0.017 + 0.02 * run) * Math.cos(2 * phase) - 0.022 * hug;
+  let phase = 0.22,
+    pace = 0,
+    filteredSpeed = 0;
+  function pose(
+    t: number,
+    dt: number,
+    speed = 0,
+    jump = false,
+    hide = false,
+    hug = 0,
+    wave = 0,
+    backwards = false,
+  ) {
+    const ground = !jump && !hide;
+    filteredSpeed = T.MathUtils.damp(filteredSpeed, Math.abs(speed), 18, dt);
+    pace = T.MathUtils.damp(pace, ground ? T.MathUtils.smoothstep(speed, 0.03, 0.95) : 0, 19, dt);
+    const { length, run } = stride(filteredSpeed);
+    const old = phase;
+    if (ground) phase = (phase + (dt * speed) / length) % 1;
+    const strike = ground && pace > 0.42 && (phase < old || (old < 0.5 && phase >= 0.5));
+    const cycle = phase * Math.PI * 2;
+    const swing = Math.cos(cycle - 0.12) * pace * (backwards ? -1 : 1);
+    const weight = Math.sin(cycle - 0.23) * pace;
+    pelvis.position.x = 0.019 * weight * (1 - 0.53 * run);
     body.rotation.set(
-      0.025 + 0.15 * run + 0.29 * (hide ? 1 : 0) + 0.048 * hug,
-      -swing * 0.17,
-      0.024 * swing,
+      0.006 + 0.029 * pace + 0.17 * run + 0.32 * (hide ? 1 : 0) + 0.048 * hug,
+      -swing * (0.092 + 0.045 * run),
+      -0.018 * weight,
     );
-    body.scale.y = 1 + 0.006 * Math.sin(t * 2.7);
+    body.scale.y = 1 + 0.005 * Math.sin(t * 2.7);
     head.rotation.set(
-      0.025 * Math.sin(2 * t) + 0.08 * hug,
-      -0.08 * Math.sin(t * 1.6) + 0.23 * hug,
-      -0.16 * hug,
+      0.019 * Math.sin(2 * t) + 0.08 * hug - 0.12 * run,
+      -0.06 * Math.sin(t * 1.6) * (1 - pace) + 0.23 * hug + 0.07 * swing,
+      -0.16 * hug + 0.016 * weight,
     );
     eyes.scale.y = 1 - 0.96 * Math.pow(Math.max(0, Math.cos(t * 1.71 + (elder ? 1 : 0))), 280);
     braids.rotation.x = 0.09 * swing;
     for (const { side, hip, knee, ankle, upper, lower } of limbs) {
-      const lift = Math.max(0, Math.cos(phase) * side) * pace;
-      hip.rotation.x = hide
-        ? -0.96
-        : jump
-          ? side * 0.52 - 0.41
-          : -side * swing * (0.43 + 0.31 * run) - 0.29 * lift;
-      knee.rotation.x = hide ? 1.89 : jump ? 0.86 : 0.018 + lift * (0.66 + 0.67 * run);
-      ankle.rotation.x = -(hip.rotation.x + knee.rotation.x) * 0.88;
-      floor = Math.max(
-        floor,
-        0.416 * Math.cos(hip.rotation.x) + 0.392 * Math.cos(hip.rotation.x + knee.rotation.x) + 0.072,
-      );
-
+      const step = leg(phase, side, filteredSpeed, pace, backwards);
+      pelvis.position.y = hide ? 0.54 : jump ? 0.88 : step.pelvis - 0.012 * hug;
+      hip.rotation.x = hide ? -0.96 : jump ? side * 0.52 - 0.41 : step.pitch;
+      knee.rotation.x = hide ? 1.89 : jump ? 0.86 : step.bend;
+      ankle.rotation.x = ground ? step.ankle : -(hip.rotation.x + knee.rotation.x) * 0.88;
+      // Weight transfers onto the supporting leg; keep feet on parallel tracks.
+      hip.rotation.z = ground ? -0.022 * weight : 0;
+      ankle.rotation.z = -hip.rotation.z;
       upper.rotation.set(
-        0.12 + side * swing * (0.39 + 0.31 * run) - wave * 2.29 * (side < 0 ? 1 : 0),
+        0.105 + side * swing * (0.32 + 0.33 * run) - wave * 2.29 * (side < 0 ? 1 : 0),
         0,
-        side * (0.14 + 0.08 * run + (side < 0 ? 0.51 * wave : 0)),
+        side * (0.108 + 0.064 * run + (side < 0 ? 0.51 * wave : 0)),
       );
       lower.rotation.set(
-        -0.26 - 0.76 * run - 0.18 * pace,
+        -0.23 - 0.92 * run - 0.14 * pace + 0.085 * side * swing,
         0,
         side < 0 ? wave * (0.4 + 0.3 * Math.sin(t * 6)) : 0,
       );
     }
-    if (!jump && !hide) pelvis.position.y = floor - 0.012 * hug;
+    return strike;
   }
   function updateAppearance(g: Gender, o: Outfit, boost: boolean, avatar: T.Texture | null) {
     braids.visible = !elder && g === 'girl';
     if (!elder) {
-      coat.color.set(o === 'chopon' ? '#582951' : g === 'girl' ? '#95394a' : '#126170');
+      coat.color.set(o === 'chopon' ? '#582951' : g === 'girl' ? '#903447' : '#125264');
       shoes.color.set(boost ? '#ac5321' : '#3b2b25');
     }
     badge.visible = !!avatar;

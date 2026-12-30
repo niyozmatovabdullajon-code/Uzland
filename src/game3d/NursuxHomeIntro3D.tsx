@@ -305,14 +305,18 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
       const now = performance.now(),
         dt = document.hidden ? 0 : Math.min(0.12, (now - prevTime) * 0.001);
       prevTime = now;
+      // Give the courtyard walk time for a full weight transfer on each step.
       const old = farewell(t);
-      t += dt;
+      const measured =
+        THREE.MathUtils.smoothstep(t, 5.84, 6.65) * (1 - THREE.MathUtils.smoothstep(t, 11.52, 12.4));
+      t += dt * (1 - 0.32 * measured);
       const f = farewell(t);
       const speed = Math.hypot(f.x - old.x, f.z - old.z) / Math.max(0.001, dt);
       hero.root.position.set(f.x, 0.061, f.z);
       hero.root.rotation.y = f.yaw;
       grandma.root.rotation.y = f.turn;
-      hero.pose(t, dt, speed, false, false, f.hug);
+      const footfall = hero.pose(t, dt, speed, false, false, f.hug, 0, t > 4.85 && t < 5.76);
+      if (footfall) playSound('step', mutedRef.current);
       grandma.pose(t, dt, 0, false, false, f.hug, THREE.MathUtils.smoothstep(t, 6.5, 7.2));
       // Offset the two shoulder lines so the heads pass side by side.
       for (const i of [0, 1]) {

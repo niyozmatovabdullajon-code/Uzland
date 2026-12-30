@@ -992,7 +992,6 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       camPos: new THREE.Vector3(PLAYER_START.x, 3.0, PLAYER_START.z + 6.5),
       camLook: new THREE.Vector3(PLAYER_START.x, 1.4, PLAYER_START.z - 2.0),
       runPhase: 0,
-      stepDist: 0,
       dashTimer: 0,
       dashCooldown: 0,
       dashCdTimer: 0,
@@ -1170,7 +1169,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       state.camPos.set(PLAYER_START.x, 3.0, PLAYER_START.z + 6.5);
       state.camLook.set(PLAYER_START.x, 1.4, PLAYER_START.z - 2.0);
       state.runPhase = 0;
-      state.stepDist = 0;
+
       state.dashTimer = 0;
       state.dashCooldown = 0;
       state.dashCdTimer = 0;
@@ -1404,6 +1403,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
     let disposed = false;
     let lastNow = performance.now();
     let elapsed = 0;
+    let heldSeconds = 0;
     let overlayTick = 0;
 
     function afterDraw(cb: () => void) {
@@ -1432,6 +1432,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
       lastNow = now;
       elapsed += dt;
+      const beforeX = state.px, beforeZ = state.pz;
 
       const {
         missionPhase: phase,
@@ -1526,8 +1527,12 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
           dirZ = 0;
         }
 
-        // Equal 1:1 normal running speed with player!
-        const baseSpeed = hasTurbo ? 6.85 : 6.2;
+        // Start at a measured walk, then accelerate on sustained input. Preserve the chase balance.
+        heldSeconds = dirLen > 0.01 && !hidingNow ? heldSeconds + dt : 0;
+        const fullSpeed = hasTurbo ? 6.85 : 6.2;
+        const baseSpeed = phase === 'find_oqsoqol' && state.dashTimer <= 0
+          ? THREE.MathUtils.lerp(1.65, fullSpeed, THREE.MathUtils.smoothstep(heldSeconds, 2.25, 3.45))
+          : fullSpeed;
         const mult =
           state.dashTimer > 0
             ? 1.78
@@ -1557,12 +1562,9 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
           state.px = resolved.x;
           state.pz = resolved.z;
 
-          state.runPhase += speed * 1.95 * dt;
           if (state.py <= 0.06) {
-            state.stepDist += speed * dt;
-            if (state.stepDist > 1.75) {
-              state.stepDist = 0;
-              playSound('step', isMuted);
+            const travelled = Math.hypot(state.px - beforeX, state.pz - beforeZ);
+            if (travelled > 0 && state.dashTimer > 0 && Math.random() < dt * 5) {
               spawnParticle3D(
                 state.px + (Math.random() - 0.5) * 0.25,
                 0.08,
@@ -2074,9 +2076,14 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       // 20. Update Hero 3D Rig & Limb Animation
       hero.root.position.set(state.px, state.py, state.pz);
       hero.root.rotation.y = state.playerYaw;
-      const moveSpeed = Math.hypot(state.vx, state.vz);
+      const moveSpeed = Math.min(12.2, Math.hypot(state.px - beforeX, state.pz - beforeZ) / dt);
       const inAir = state.py > 0.12;
-      hero.pose(elapsed, dt, phase==='whisper_cutscene'||phase==='riddle'?0:moveSpeed,inAir,state.isHidden);
+      const footfall = hero.pose(
+        elapsed, dt,
+        phase === 'whisper_cutscene' || phase === 'riddle' ? 0 : moveSpeed,
+        inAir, state.isHidden
+      );
+      if (footfall && state.py <= 0.06) playSound('step', isMuted);
       hero.contactShadow.position.y = -state.py + 0.025;
       const shScale = Math.max(0.55, 1 - state.py * 0.18);
       hero.contactShadow.scale.setScalar(shScale);
