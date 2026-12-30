@@ -1,0 +1,258 @@
+.kok {
+  --bottom: max(24px, env(safe-area-inset-bottom));
+  --top: max(16px, env(safe-area-inset-top));
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: #102727;
+  color: #fff8e5;
+  isolation: isolate;
+  touch-action: none;
+  font-family: system-ui, sans-serif;
+}
+.kok canvas,
+.kok .shade {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.kok .shade {
+  background: linear-gradient(#001b2d66, transparent 27%, transparent 67%, #061923aa);
+}
+.kok.intro .shade {
+  background: linear-gradient(#051e37ba, transparent 35%, transparent 57%, #081820e8 97%);
+}
+.kok button {
+  min-height: 46px;
+  min-width: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid #fffae45e;
+  border-radius: 16px;
+  background: #0a3035e8;
+  color: #fff8e6;
+  font-weight: 650;
+  font-size: 15px;
+  padding: 10px 16px;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.kok button:active {
+  transform: translateY(2px);
+}
+.kok button:focus-visible {
+  outline: 3px solid white;
+}
+.kok .primary,
+.kok .sheet button[aria-pressed='true'] {
+  background: #ffda8a;
+  color: #213535;
+  border-color: #ffe4ae;
+  box-shadow: 0 4px 0 #ab7027;
+}
+.kok .tools,
+.kok .hint {
+  position: absolute;
+  top: var(--top);
+  display: flex;
+  gap: 8px;
+  left: max(16px, env(safe-area-inset-left));
+  z-index: 3;
+}
+.kok .tools button,
+.kok .close {
+  padding: 9px;
+  border-radius: 50%;
+}
+.kok:not(.intro) .tools {
+  left: auto;
+  right: max(15px, env(safe-area-inset-right));
+}
+.kok header,
+.kok footer {
+  position: absolute;
+  text-align: center;
+  width: 100%;
+  left: 0;
+  text-shadow: 0 3px 15px #04182f88;
+}
+.kok header {
+  top: max(76px, 12%);
+  font-size: clamp(11px, 1.2vw, 15px);
+  text-transform: uppercase;
+  letter-spacing: 0.28em;
+  font-weight: 650;
+}
+.kok header h1 {
+  font:
+    normal clamp(51px, min(13vw, 13vh), 134px)/1.07 Georgia,
+    serif;
+  letter-spacing: 0.09em;
+  padding-left: 0.09em;
+  color: #fff6db;
+}
+.kok footer {
+  bottom: var(--bottom);
+}
+.kok .kicker {
+  letter-spacing: 0.3em;
+  color: #ffe5a7;
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.kok h2 {
+  font:
+    normal clamp(23px, 4.3vh, 44px)/1.1 Georgia,
+    serif;
+  margin: 8px 0 20px;
+}
+.kok .actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.kok footer button {
+  padding: 15px 23px;
+}
+.kok .hint {
+  background: #06292edb;
+  padding: 11px;
+  border-radius: 14px;
+  font-weight: 650;
+  font-size: 13px;
+  max-width: 49vw;
+}
+.kok .pad {
+  position: absolute;
+  bottom: var(--bottom);
+  left: max(20px, env(safe-area-inset-left));
+  width: 112px;
+  height: 112px;
+  border-radius: 50%;
+  background: #10272955;
+  border: 2px solid #fff9;
+  touch-action: none;
+}
+.kok .pad i {
+  width: 47px;
+  height: 47px;
+  border-radius: 50%;
+  background: radial-gradient(at 35% 25%, white, #f3c477);
+  box-shadow: 0 4px 12px #0004;
+  transform: translate(var(--x, 0), var(--z, 0));
+  pointer-events: none;
+}
+.kok .action {
+  position: absolute;
+  bottom: calc(var(--bottom) + 15px);
+  right: max(16px, env(safe-area-inset-right));
+  max-width: 51%;
+}
+.kok .sheet {
+  position: absolute;
+  bottom: var(--bottom);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(94%, 540px);
+  text-align: center;
+  background: #062a2eee;
+  border: 1px solid #fcda955e;
+  padding: 16px;
+  border-radius: 24px;
+  max-height: 72dvh;
+  overflow: auto;
+  touch-action: pan-y;
+}
+.kok .sheet h2 {
+  padding: 0 40px;
+  font-size: 24px;
+}
+.kok .close {
+  position: absolute;
+  right: 8px;
+  top: 8px;
+}
+.kok .sheet .primary {
+  margin: 14px auto 5px;
+}
+.kok .sheet .actions {
+  gap: 6px;
+}
+.kok .sheet .actions button {
+  font-size: 14px;
+  padding: 9px;
+}
+@media (max-width: 520px) {
+  .kok footer .actions {
+    flex-direction: column;
+  }
+  .kok footer button {
+    width: 81%;
+    padding: 12px;
+  }
+  .kok .sheet {
+    padding: 12px 6px;
+  }
+  .kok .action {
+    font-size: 13px;
+    padding: 9px;
+  }
+  .kok header {
+    top: 15%;
+  }
+}
+@media (max-height: 500px) {
+  .kok header {
+    top: 10%;
+  }
+  .kok header h1 {
+    font-size: 42px;
+  }
+  .kok footer h2 {
+    margin: 3px 0 9px;
+  }
+  .kok footer button {
+    padding: 9px 16px;
+  }
+  .kok {
+    --bottom: 12px;
+  }
+  .kok.cook .sheet {
+    left: auto;
+    right: 10px;
+    width: 42%;
+    transform: none;
+  }
+  .kok .sheet h2 {
+    margin: 3px 0 10px;
+  }
+}
+.kok:not(.intro) {
+  z-index: 45;
+}
+.kok.cook .sheet {
+  bottom: max(10px, env(safe-area-inset-bottom));
+}
+@media (min-aspect-ratio: 3/2) {
+  .kok header {
+    top: 9%;
+  }
+  .kok header h1 {
+    font-size: clamp(40px, 10vh, 102px);
+  }
+}
+@media (min-aspect-ratio: 3/2) {
+  .kok.cook .sheet {
+    left: auto;
+    right: 12px;
+    transform: none;
+    width: min(43%, 420px);
+  }
+}
