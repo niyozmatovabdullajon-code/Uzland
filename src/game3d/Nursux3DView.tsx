@@ -2083,6 +2083,10 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
         phase === 'whisper_cutscene' || phase === 'riddle' ? 0 : moveSpeed,
         inAir, state.isHidden
       );
+      if (phase === 'find_oqsoqol' && !inAir && !state.isHidden && state.dashTimer <= 0 &&
+          moveSpeed > 0.35 && moveSpeed <= 1.9) {
+        hero.walk('village', moveSpeed, dt);
+      }
       if (footfall && state.py <= 0.06) playSound('step', isMuted);
       hero.contactShadow.position.y = -state.py + 0.025;
       const shScale = Math.max(0.55, 1 - state.py * 0.18);

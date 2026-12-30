@@ -467,6 +467,30 @@ export function traveler(tx: GameTextures, elder = false) {
     }
     return strike;
   }
+  // Retarget the AI Studio walk to the current skeleton. The scene still owns
+  // position and speed; other actions continue to use pose() and reach().
+  let walkPhase = 0;
+  function walk(scene: 'home' | 'village', speed: number, dt: number) {
+    const home = scene === 'home';
+    walkPhase += speed * dt * (home ? 2.8 : 1.95);
+    const wave = Math.sin(walkPhase);
+    const swing = wave * (home ? 0.45 : Math.min(0.82, speed * 0.11));
+    const arms = swing * (home ? 0.75 : 0.9);
+    pelvis.position.set(0, 0.88 + (home ? 0 : Math.abs(wave) * 0.06), 0);
+    body.rotation.set(0, 0, 0);
+    head.rotation.set(0, 0, 0);
+    braids.rotation.x = 0;
+    for (const { side, hip, knee, ankle, upper, lower } of limbs) {
+      hip.rotation.set(-side * swing, 0, 0);
+      upper.rotation.set(side * arms, 0, 0);
+      lower.rotation.set(-0.28, 0, 0);
+      knee.rotation.set(
+        Math.max(0.02, Math.sin(walkPhase + (side < 0 ? 0 : Math.PI) - 0.4) * 0.46 + 0.16),
+        0, 0
+      );
+      ankle.rotation.set(0, 0, 0);
+    }
+  }
   function updateAppearance(g: Gender, o: Outfit, boost: boolean, avatar: T.Texture | null) {
     braids.visible = !elder && g === 'girl';
     if (!elder) {
@@ -481,5 +505,5 @@ export function traveler(tx: GameTextures, elder = false) {
   }
   updateAppearance('boy', 'classic', false, null);
   pose(0, 0);
-  return { root, contactShadow, pose, reach, updateAppearance };
+  return { root, contactShadow, pose, walk, reach, updateAppearance };
 }
