@@ -1,3 +1,4 @@
+import {traveler} from './traveler';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -27,14 +28,14 @@ import {
   WALL_SEGMENTS,
 } from './worldLayout';
 import {
-  animateHeroJoints,
+
   ChaserRig3D,
   createBush3D,
   createCarvedGate3D,
   createChaser3D,
   createGoldenArrow3D,
   createHaystack3D,
-  createHero3D,
+
   createMulberryTree3D,
   createOqsoqol3D,
   createStreetLamp3D,
@@ -270,8 +271,8 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
 
     // 3. Scene, Camera, Horizon Fog & Studio Environment Reflection
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x2d7db8);
-    scene.fog = new THREE.Fog(0x6da3c9, 130, 340);
+    scene.background = new THREE.Color(0x94c7e5);
+    scene.fog = new THREE.Fog(0xbed7df, 44, 178);
 
     const camera = new THREE.PerspectiveCamera(58, initW / initH, 0.2, 320);
     camera.position.set(PLAYER_START.x, 3.0, PLAYER_START.z + 6.5);
@@ -858,7 +859,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
     chest.group.position.set(CHEST_POS.x, 0, CHEST_POS.z);
     scene.add(chest.group);
 
-    const hero = createHero3D(textures);
+    const hero = traveler(textures);
     hero.root.position.set(PLAYER_START.x, 0, PLAYER_START.z);
     hero.root.rotation.y = Math.PI;
     scene.add(hero.root);
@@ -2075,71 +2076,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       hero.root.rotation.y = state.playerYaw;
       const moveSpeed = Math.hypot(state.vx, state.vz);
       const inAir = state.py > 0.12;
-      const crouchFactor = state.isHidden ? 0.56 : 1;
-      hero.bodyPivot.scale.y = THREE.MathUtils.damp(hero.bodyPivot.scale.y, crouchFactor, 12, dt);
-
-      if (inAir) {
-        hero.leftLegPivot.rotation.x = THREE.MathUtils.damp(
-          hero.leftLegPivot.rotation.x,
-          0.55,
-          12,
-          dt
-        );
-        hero.rightLegPivot.rotation.x = THREE.MathUtils.damp(
-          hero.rightLegPivot.rotation.x,
-          -0.45,
-          12,
-          dt
-        );
-        hero.leftArmPivot.rotation.x = THREE.MathUtils.damp(
-          hero.leftArmPivot.rotation.x,
-          -0.9,
-          12,
-          dt
-        );
-        hero.rightArmPivot.rotation.x = THREE.MathUtils.damp(
-          hero.rightArmPivot.rotation.x,
-          -0.9,
-          12,
-          dt
-        );
-      } else if (moveSpeed > 0.35 && phase !== 'whisper_cutscene' && phase !== 'riddle') {
-        const amp = Math.min(0.82, moveSpeed * 0.11);
-        const swing = Math.sin(state.runPhase) * amp;
-        hero.leftLegPivot.rotation.x = swing;
-        hero.rightLegPivot.rotation.x = -swing;
-        hero.leftArmPivot.rotation.x = -swing * 0.9;
-        hero.rightArmPivot.rotation.x = swing * 0.9;
-        hero.bodyPivot.position.y = (0.88 + Math.abs(Math.sin(state.runPhase)) * 0.06) * crouchFactor;
-      } else {
-        hero.leftLegPivot.rotation.x = THREE.MathUtils.damp(hero.leftLegPivot.rotation.x, 0, 10, dt);
-        hero.rightLegPivot.rotation.x = THREE.MathUtils.damp(
-          hero.rightLegPivot.rotation.x,
-          0,
-          10,
-          dt
-        );
-        hero.leftArmPivot.rotation.x = THREE.MathUtils.damp(hero.leftArmPivot.rotation.x, 0, 10, dt);
-        hero.rightArmPivot.rotation.x = THREE.MathUtils.damp(
-          hero.rightArmPivot.rotation.x,
-          0,
-          10,
-          dt
-        );
-        hero.bodyPivot.position.y = 0.88 * crouchFactor + Math.sin(elapsed * 2.5) * 0.015;
-      }
-      animateHeroJoints(
-        hero,
-        inAir
-          ? 'jump'
-          : moveSpeed > 0.35 && phase !== 'whisper_cutscene' && phase !== 'riddle'
-          ? state.dashTimer > 0
-            ? 'run'
-            : 'walk'
-          : 'idle',
-        state.runPhase
-      );
-
+      hero.pose(elapsed, dt, phase==='whisper_cutscene'||phase==='riddle'?0:moveSpeed,inAir,state.isHidden);
       hero.contactShadow.position.y = -state.py + 0.025;
       const shScale = Math.max(0.55, 1 - state.py * 0.18);
       hero.contactShadow.scale.setScalar(shScale);
@@ -2221,11 +2158,11 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       } else {
         const sinCam = Math.sin(state.camYaw);
         const cosCam = Math.cos(state.camYaw);
-        const distBack = 5.9;
-        const shoulderRight = 0.85;
+        const distBack = camera.aspect < .85 ? 4.25 : 4.7;
+        const shoulderRight = camera.aspect < .85 ? .34 : .64;
         _vCamTarget.set(
           state.px + sinCam * distBack + cosCam * shoulderRight,
-          state.py + 2.65,
+          state.py + 2.24,
           state.pz + cosCam * distBack - sinCam * shoulderRight
         );
         _vCamTarget.x = Math.max(-(VILLAGE_HALF_W - 1.5), Math.min(VILLAGE_HALF_W - 1.5, _vCamTarget.x));
@@ -2236,7 +2173,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
           state.py + 1.45,
           state.pz - cosCam * 2.1 - sinCam * 0.35
         );
-        const targetFov = state.dashTimer > 0 ? 66 : 58;
+        const targetFov = state.dashTimer > 0 ? 61 : 54;
         camera.fov = THREE.MathUtils.damp(camera.fov, targetFov, 8, dt);
       }
 
@@ -2493,7 +2430,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
         style={{ backgroundColor: 'rgba(15, 23, 42, 0.82)' }}
         className="pointer-events-none absolute top-3 left-3 z-10 rounded-lg border border-amber-400/30 px-2.5 py-1 text-[11px] font-semibold text-amber-200"
       >
-        3D Kamera: Sichqoncha bilan suring yoki Q / E
+        Kamerani burish uchun suring
       </div>
 
       {contextLost && (

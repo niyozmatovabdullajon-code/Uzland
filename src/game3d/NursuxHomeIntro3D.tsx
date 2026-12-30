@@ -1,11 +1,12 @@
+import { garden, embroidery } from './homestead';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { ArrowDown, ArrowUp, Heart, Sparkles } from 'lucide-react';
+import { traveler } from './traveler';
+import { farewell, gateZ } from './farewell';
 import { Gender, Outfit } from '../game/types';
 import { Lang } from '../data/districtsData';
 import { createProceduralTextures } from './textures';
-import { animateHeroJoints, createHero3D } from './models';
+
 import { playSound } from '../game/sound';
 import { triggerHaptic } from '../game/haptics';
 import { disposeObject3D } from '../components/3d/disposal';
@@ -19,98 +20,6 @@ interface NursuxHomeIntro3DProps {
   onExitGate: () => void;
 }
 
-function makeLargeSignTexture(
-  line1: string,
-  line2: string,
-  bgHex: string,
-  accentHex: string
-): THREE.CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 768;
-  c.height = 192;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    ctx.fillStyle = bgHex;
-    ctx.fillRect(0, 0, c.width, c.height);
-    ctx.strokeStyle = accentHex;
-    ctx.lineWidth = 12;
-    ctx.strokeRect(8, 8, c.width - 16, c.height - 16);
-    ctx.fillStyle = '#fef08a';
-    ctx.font = 'bold 48px sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(line1, c.width / 2, 86);
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillText(line2, c.width / 2, 144);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function buildBuvijon3D(): {
-  group: THREE.Group;
-  leftArm: THREE.Group;
-  rightArm: THREE.Group;
-} {
-  const group = new THREE.Group();
-
-  const dressMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.72 });
-  const vestMat = new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.75 });
-  const scarfMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65 });
-  const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c29c, roughness: 0.62 });
-
-  // Flowing dress skirt
-  const skirt = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.56, 1.38, 14), dressMat);
-  skirt.position.y = 0.7;
-  skirt.castShadow = true;
-  group.add(skirt);
-
-  // Velvet vest torso
-  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.58, 12), vestMat);
-  torso.position.y = 1.48;
-  torso.castShadow = true;
-  group.add(torso);
-
-  // Head & warm white ro'mol headscarf
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.26, 14, 12), skinMat);
-  head.position.y = 1.98;
-  const scarf = new THREE.Mesh(
-    new THREE.SphereGeometry(0.3, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.72),
-    scarfMat
-  );
-  scarf.position.set(0, 2.04, -0.04);
-  const drape = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.45, 0.24), scarfMat);
-  drape.position.set(0, 1.82, -0.18);
-  group.add(head, scarf, drape);
-
-  // Gentle smiling eyes
-  const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
-  const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 6), eyeMat);
-  eyeL.position.set(-0.08, 2.0, 0.23);
-  const eyeR = eyeL.clone();
-  eyeR.position.x = 0.08;
-  group.add(eyeL, eyeR);
-
-  // Arms pivoted at shoulders so Buvijon smoothly raises both hands in prayer (duo)
-  const makeArm = (side: -1 | 1) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(side * 0.34, 1.66, 0);
-    const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.58, 8), dressMat);
-    sleeve.position.y = -0.25;
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), skinMat);
-    hand.position.y = -0.56;
-    pivot.add(sleeve, hand);
-    group.add(pivot);
-    return pivot;
-  };
-
-  const leftArm = makeArm(-1);
-  const rightArm = makeArm(1);
-
-  return { group, leftArm, rightArm };
-}
-
 export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
   displayName,
   gender,
@@ -120,38 +29,13 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
   onExitGate,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const keysRef = useRef({ fwd: false, back: false, left: false, right: false });
   const mutedRef = useRef(muted);
   mutedRef.current = muted;
   const onExitRef = useRef(onExitGate);
   onExitRef.current = onExitGate;
 
-  const [dialogueStep, setDialogueStep] = useState<'buvijon' | 'hero' | 'done'>('buvijon');
-  const [gateOpen, setGateOpen] = useState(false);
-  const [distanceToGate, setDistanceToGate] = useState(14);
-  const [movingDir, setMovingDir] = useState<'idle' | 'fwd' | 'back'>('idle');
-
-  useEffect(() => {
-    const onDown = (e: KeyboardEvent) => {
-      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keysRef.current.fwd = true;
-      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keysRef.current.back = true;
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keysRef.current.left = true;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keysRef.current.right = true;
-    };
-    const onUp = (e: KeyboardEvent) => {
-      if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keysRef.current.fwd = false;
-      if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keysRef.current.back = false;
-      if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') keysRef.current.left = false;
-      if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') keysRef.current.right = false;
-    };
-    window.addEventListener('keydown', onDown);
-    window.addEventListener('keyup', onUp);
-    return () => {
-      window.removeEventListener('keydown', onDown);
-      window.removeEventListener('keyup', onUp);
-    };
-  }, []);
-
+  const [beat, setBeat] = useState(0);
+  const skip = useRef(false);
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -161,45 +45,46 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     const gl = renderer.getContext();
-    const info = gl.getParameter(gl.RENDERER) as string | null;
+    const info = gl.getParameter(
+      gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER,
+    ) as string | null;
     const isSoftwareGl = Boolean(info && /SwiftShader|llvmpipe|Software/i.test(info));
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1 : 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 0.8 : 1.55));
     renderer.setSize(width, height);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.88;
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x2d7db8);
+    scene.background = new THREE.Color(0x99cedf);
     scene.fog = new THREE.Fog(0x6da3c9, 36, 95);
 
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const envTarget = pmrem.fromScene(new RoomEnvironment(), 0.04);
-    scene.environment = envTarget.texture;
-    scene.environmentIntensity = 0.28;
-
-    const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 100);
+    const camera = new THREE.PerspectiveCamera(width / height < 0.87 ? 76 : 50, width / height, 0.1, 100);
 
     // Balanced warm indoor + crisp natural outdoor daylight
-    const hemi = new THREE.HemisphereLight(0x9cc7e8, 0x5c4028, 0.52);
+    const hemi = new THREE.HemisphereLight(0xfff4dd, 0xcca98c, 1.8);
     scene.add(hemi);
     const sun = new THREE.DirectionalLight(0xffefd6, 1.45);
     sun.position.set(10, 18, 12);
     sun.castShadow = !isSoftwareGl;
+    Object.assign(sun.shadow.camera, { left: -9, right: 9, top: 12, bottom: -12, far: 50 });
+    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.normalBias = 0.018;
     scene.add(sun);
+    const fill = new THREE.PointLight(0xffe6c7, 3, 6);
+    fill.position.set(1, 2, 4.1);
+    scene.add(fill);
 
-    const roomLight = new THREE.PointLight(0xffc975, 2.5, 16);
+    const roomLight = new THREE.PointLight(0xffd8aa, 8.5, 16);
     roomLight.position.set(0, 3.8, 3.5);
     scene.add(roomLight);
 
     const textures = createProceduralTextures(isSoftwareGl ? 1 : 4);
-    const roomSignTex = makeLargeSignTexture("NURSUX QISHLOG'IGA", 'XUSH KELIBSIZ!', '#082f49', '#fde047');
-
     const root = new THREE.Group();
     scene.add(root);
 
@@ -207,13 +92,21 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
     const woodMat = new THREE.MeshStandardMaterial({ map: textures.wood, roughness: 0.72 });
     const wallWarmMat = new THREE.MeshStandardMaterial({ color: 0xe3cf9d, roughness: 0.88 });
     const wallWhiteMat = new THREE.MeshStandardMaterial({ color: 0xd8dfe6, roughness: 0.78 });
-    const carpetMat = new THREE.MeshStandardMaterial({ map: textures.atlas, roughness: 0.85 });
+    const carpetMat = new THREE.MeshStandardMaterial({ map: embroidery(), roughness: 0.85 });
     const kurpachaMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.86 });
     const cushionMat = new THREE.MeshStandardMaterial({ color: 0x0b5f58, roughness: 0.82 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.85, roughness: 0.28 });
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd97706,
+      metalness: 0.85,
+      roughness: 0.28,
+    });
     const porcelainMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.28 });
     const breadMat = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.78 });
-    const grassMat = new THREE.MeshStandardMaterial({ map: textures.grass, color: 0x8ab36b, roughness: 0.94 });
+    const grassMat = new THREE.MeshStandardMaterial({
+      map: textures.grass,
+      color: 0x8ab36b,
+      roughness: 0.94,
+    });
     const turqMat = new THREE.MeshStandardMaterial({ color: 0x0891b2, roughness: 0.3, metalness: 0.22 });
 
     // === 1. WARM TRADITIONAL UZBEK HOME INTERIOR ("UY ICHI", z = +8 to 0) ===
@@ -248,6 +141,16 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
     const piyola = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.06, 0.09, 10), porcelainMat);
     piyola.position.set(-1.6, 0.53, 3.9);
     root.add(table, teapot, patir, piyola);
+    const handle = new THREE.Mesh(new THREE.TorusGeometry(0.105, 0.019, 9, 24), porcelainMat);
+    handle.position.set(-1.87, 0.65, 3.5);
+    const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.083, 0.24, 16), porcelainMat);
+    spout.rotation.z = -0.91;
+    spout.position.set(-1.51, 0.69, 3.5);
+    const lid = new THREE.Mesh(new THREE.SphereGeometry(0.102, 16, 10), porcelainMat);
+    lid.scale.y = 0.42;
+    lid.position.set(-1.7, 0.8, 3.5);
+    root.add(handle, spout, lid);
+    for (const o of [table, teapot, patir, piyola, handle, spout, lid]) o.position.x -= 0.35;
 
     // Hanging warm brass lantern
     const lantern = new THREE.Mesh(new THREE.OctahedronGeometry(0.32, 0), brassMat);
@@ -279,11 +182,9 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
     root.add(suzani);
 
     // === 2. GRANDMOTHER ("BUVIJON") NEAR ROOM EXIT ===
-    const buvijon = buildBuvijon3D();
-    buvijon.group.position.set(1.55, 0, 1.35);
-    buvijon.group.rotation.y = -0.55;
-    root.add(buvijon.group);
-
+    const grandma = traveler(textures, true);
+    grandma.root.position.set(0.52, 0.06, 2.55);
+    root.add(grandma.root);
     // === 3. SUNNY MODERN COURTYARD (z = -0.2 to -12) ===
     const yard = new THREE.Mesh(new THREE.PlaneGeometry(42, 38), grassMat);
     yard.rotation.x = -Math.PI / 2;
@@ -293,39 +194,16 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
 
     const path = new THREE.Mesh(
       new THREE.BoxGeometry(3.4, 0.08, 26),
-      new THREE.MeshStandardMaterial({ map: textures.concrete, color: 0xe2e8f0, roughness: 0.85 })
+      new THREE.MeshStandardMaterial({ map: textures.concrete, color: 0xe2e8f0, roughness: 0.85 }),
     );
     path.position.set(0, 0.02, -12.5);
+    path.receiveShadow = gilam.receiveShadow = true;
     root.add(path);
 
     // Blooming garden flower beds flanking courtyard walkway
-    const flowerPalette = [0xf43f5e, 0xfbbf24, 0xf472b6, 0x38bdf8];
-    const flowerGeo = new THREE.SphereGeometry(0.24, 8, 8);
-    const flowerInst = new THREE.InstancedMesh(
-      flowerGeo,
-      new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55 }),
-      24
-    );
-    const dummy = new THREE.Object3D();
-    const fc = new THREE.Color();
-    let fi = 0;
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 12; i++) {
-        dummy.position.set(side * (2.6 + (i % 2) * 0.65), 0.25, -1.6 - Math.floor(i / 2) * 1.45);
-        dummy.scale.setScalar(0.85 + (i % 3) * 0.16);
-        dummy.updateMatrix();
-        flowerInst.setMatrixAt(fi, dummy.matrix);
-        fc.setHex(flowerPalette[fi % flowerPalette.length]);
-        flowerInst.setColorAt(fi, fc);
-        fi++;
-      }
-    }
-    flowerInst.instanceMatrix.needsUpdate = true;
-    if (flowerInst.instanceColor) flowerInst.instanceColor.needsUpdate = true;
-    root.add(flowerInst);
-
+    garden(root);
     // === 4. AUTOMATIC SWINGING WOODEN "DARVOZA" (z = -9.6) ===
-    const gateZ = -9.6;
+
     // Modern white courtyard pillars (no mud paxsa walls)
     for (const side of [-1, 1]) {
       const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.1, 1.1), wallWhiteMat);
@@ -338,30 +216,18 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
       root.add(pillar, cap, wallExt);
     }
 
-    // Grand welcome sign visible right at the automatically opening gate exit
+    // Gate lintel
     const headerBeam = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.46, 1.15), turqMat);
     headerBeam.position.set(0, 4.35, gateZ);
-    const gateSign = new THREE.Mesh(
-      new THREE.BoxGeometry(6.6, 1.65, 0.24),
-      new THREE.MeshStandardMaterial({
-        map: roomSignTex,
-        emissiveMap: roomSignTex,
-        emissive: new THREE.Color(0xffffff),
-        emissiveIntensity: 0.35,
-        roughness: 0.25,
-      })
-    );
-    gateSign.position.set(0, 5.32, gateZ);
-    root.add(headerBeam, gateSign);
-
-    // Hinged left & right wooden door leaves (automatically swing outward!)
+    root.add(headerBeam);
+    // Only the left leaf moves when the traveler pushes the handle.
     const leftHinge = new THREE.Group();
     leftHinge.position.set(-2.0, 0, gateZ);
     const leftDoor = new THREE.Mesh(new THREE.BoxGeometry(1.98, 3.6, 0.16), woodMat);
     leftDoor.position.set(0.99, 1.8, 0);
     leftDoor.castShadow = true;
-    const leftKnob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), brassMat);
-    leftKnob.position.set(1.75, 1.45, 0.14);
+    const leftKnob = new THREE.Mesh(new THREE.SphereGeometry(0.053, 16, 12), brassMat);
+    leftKnob.position.set(1.75, 1.22, 0.14);
     leftHinge.add(leftDoor, leftKnob);
     root.add(leftHinge);
 
@@ -370,8 +236,8 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
     const rightDoor = new THREE.Mesh(new THREE.BoxGeometry(1.98, 3.6, 0.16), woodMat);
     rightDoor.position.set(-0.99, 1.8, 0);
     rightDoor.castShadow = true;
-    const rightKnob = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), brassMat);
-    rightKnob.position.set(-1.75, 1.45, 0.14);
+    const rightKnob = new THREE.Mesh(new THREE.SphereGeometry(0.053, 16, 12), brassMat);
+    rightKnob.position.set(-1.75, 1.22, 0.14);
     rightHinge.add(rightDoor, rightKnob);
     root.add(rightHinge);
 
@@ -380,7 +246,7 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
     mosqueBody.position.set(-6.5, 2.1, -21);
     const mDome = new THREE.Mesh(
       new THREE.SphereGeometry(2.2, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
-      turqMat
+      turqMat,
     );
     mDome.position.set(-6.5, 4.2, -21);
     const min = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.52, 8.2, 12), wallWhiteMat);
@@ -390,33 +256,41 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
     root.add(mosqueBody, mDome, min, minCap);
 
     // === 5. PLAYER HERO ===
-    const hero = createHero3D(textures);
-    hero.root.rotation.y = Math.PI; // facing forward (-Z) toward Buvijon & the gate
+    const hero = traveler(textures);
+    hero.updateAppearance(gender, outfit, false, null);
     root.add(hero.root);
-
-    let px = 0;
-    let pz = 5.6;
-    let pyaw = Math.PI;
-    let walkPhase = 0;
-    let gateAngle = 0;
-    let creakPlayed = false;
-    let blessingPlayed = false;
-    let exited = false;
-    let lastHudUpdate = 0;
-
-    // Play serene duo chime when entering the room
-    const chimeTimer = window.setTimeout(() => {
-      if (!blessingPlayed) {
-        blessingPlayed = true;
-        playSound('duo', mutedRef.current);
+    for (const [hinge, sign] of [
+      [leftHinge, 1],
+      [rightHinge, -1],
+    ] as const) {
+      for (const y of [0.29, 1.77, 3.29]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.088, 0.044), woodMat);
+        rail.position.set(sign * 0.99, y, 0.099);
+        hinge.add(rail);
+        for (let i = 0; i < 5; i++) {
+          const stud = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), brassMat);
+          stud.position.set(sign * (0.21 + 0.39 * i), y, 0.13);
+          hinge.add(stud);
+        }
       }
-    }, 350);
-
+      for (const x of [0.16, 0.99, 1.82]) {
+        const stile = new THREE.Mesh(new THREE.BoxGeometry(0.064, 3.5, 0.035), woodMat);
+        stile.position.set(sign * x, 1.8, 0.092);
+        hinge.add(stile);
+      }
+    }
+    const focus = new THREE.Vector3(),
+      eye = new THREE.Vector3(),
+      target = new THREE.Vector3();
+    let t = 0,
+      beatIndex = 0,
+      opened = false;
     const onResize = () => {
       if (!container) return;
       const w = Math.max(container.clientWidth, 320);
       const h = Math.max(container.clientHeight, 320);
       camera.aspect = w / h;
+      camera.fov = camera.aspect < 0.87 ? 76 : 50;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
@@ -425,254 +299,125 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
     let rafId = 0;
     let disposed = false;
     let prevTime = performance.now();
-    const startTime = prevTime;
 
     const tick = () => {
-      if (disposed || exited) return;
-      const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001));
-      const t = (now - startTime) * 0.001;
+      if (disposed) return;
+      const now = performance.now(),
+        dt = document.hidden ? 0 : Math.min(0.12, (now - prevTime) * 0.001);
       prevTime = now;
-
-      const k = keysRef.current;
-      let speed = 0;
-      if (k.fwd) speed += 4.6;
-      if (k.back) speed -= 3.6; // smooth brake & reverse!
-
-      let strafe = 0;
-      if (k.left) strafe -= 3.2;
-      if (k.right) strafe += 3.2;
-
-      if (speed !== 0 || strafe !== 0) {
-        pz -= speed * dt;
-        px += strafe * dt;
-        px = Math.max(-3.8, Math.min(3.8, px));
-        // Keep inside house wall margins when indoors
-        if (pz > -0.6 && pz < 0.2) {
-          px = Math.max(-1.25, Math.min(1.25, px));
-        }
-        pz = Math.min(7.2, pz);
-        pyaw = speed < 0 ? Math.PI : Math.atan2(strafe, -speed);
-        walkPhase += dt * Math.abs(speed || strafe) * 2.8;
+      const old = farewell(t);
+      t += dt;
+      const f = farewell(t);
+      const speed = Math.hypot(f.x - old.x, f.z - old.z) / Math.max(0.001, dt);
+      hero.root.position.set(f.x, 0.061, f.z);
+      hero.root.rotation.y = f.yaw;
+      grandma.root.rotation.y = f.turn;
+      hero.pose(t, dt, speed, false, false, f.hug);
+      grandma.pose(t, dt, 0, false, false, f.hug, THREE.MathUtils.smoothstep(t, 6.5, 7.2));
+      // Offset the two shoulder lines so the heads pass side by side.
+      for (const i of [0, 1]) {
+        const side = i === 0 ? -1 : 1;
+        hero.reach(i, target.set(0.52 - side * 0.124, 1.22, 2.448), f.hug);
+        grandma.reach(i, target.set(0.33 + side * 0.126, 1.442, 2.947), f.hug);
       }
-
-      hero.root.position.set(px, 0, pz);
-      hero.root.rotation.y = pyaw;
-      const moveMag = Math.hypot(speed, strafe);
-      const swing = moveMag > 0.2 ? Math.sin(walkPhase) * 0.45 : 0;
-      hero.leftLegPivot.rotation.x = swing;
-      hero.rightLegPivot.rotation.x = -swing;
-      hero.leftArmPivot.rotation.x = -swing * 0.75;
-      hero.rightArmPivot.rotation.x = swing * 0.75;
-      animateHeroJoints(hero, moveMag > 0.2 ? 'walk' : 'idle', walkPhase);
-
-      // Buvijon gently raises both arms in prayer (duo) toward the hero
-      const prayerAmt = 1.0 + Math.sin(t * 2.1) * 0.08;
-      buvijon.leftArm.rotation.x = -1.15 * prayerAmt;
-      buvijon.leftArm.rotation.z = -0.25;
-      buvijon.rightArm.rotation.x = -1.15 * prayerAmt;
-      buvijon.rightArm.rotation.z = 0.25;
-
-      // Automatic gate swing when hero approaches within 5.4m (NO [E] button!)
-      const distGate = pz - gateZ;
-      if (distGate <= 5.4 && distGate > -3.5) {
-        if (!creakPlayed) {
-          creakPlayed = true;
-          setGateOpen(true);
-          playSound('creak', mutedRef.current);
-          triggerHaptic('coin');
-        }
-        gateAngle = Math.min(Math.PI * 0.56, gateAngle + dt * 2.1);
+      leftHinge.rotation.y = f.angle;
+      if (f.reach > 0) hero.reach(0, target.set(f.handleX, 1.22, f.handleZ + 0.025), f.reach);
+      if (f.angle > 0 && !opened) {
+        opened = true;
+        playSound('creak', mutedRef.current);
+        triggerHaptic('coin');
       }
-      leftHinge.rotation.y = gateAngle;
-      rightHinge.rotation.y = -gateAngle;
-
-      // Smooth cinematic follow camera (never blocked by ceiling)
-      const camY = pz > 0.2 ? 2.85 : 3.35;
-      const camZ = pz + (pz > 0.2 ? 4.4 : 6.2);
-      camera.position.lerp(new THREE.Vector3(px * 0.55, camY, Math.min(8.1, camZ)), dt * 5.0);
-      camera.lookAt(px * 0.35, 1.45, pz - 3.6);
-
+      const beatNext = t < 2.5 ? 0 : t < 5.4 ? 1 : t < 12 ? 2 : 3;
+      if (beatNext !== beatIndex) {
+        beatIndex = beatNext;
+        setBeat(beatNext);
+      }
+      const ease = (a: number, b: number) => THREE.MathUtils.smoothstep(t, a, b);
+      const narrow = camera.aspect < 0.87;
+      if (narrow) {
+        const wideShot = THREE.MathUtils.clamp(
+          (2 * Math.atan(0.46 / camera.aspect) * 180) / Math.PI,
+          76,
+          98,
+        );
+        const fov = THREE.MathUtils.lerp(wideShot, 76, ease(0.5, 2.42));
+        if (camera.fov !== fov) {
+          camera.fov = fov;
+          camera.updateProjectionMatrix();
+        }
+      }
+      const pull = ease(4.4, 7.3),
+        close = ease(1.25, 2.95) * (1 - ease(4.32, 6)),
+        door = ease(10.4, 12.57) * (1 - ease(14.1, 15.86));
+      const mid = (f.z + 2.55) * 0.5;
+      const sideDistance = (narrow ? 4.18 : 3.05) - close * (narrow ? 2.75 : 1.62);
+      eye.set(
+        THREE.MathUtils.lerp(0.41 + sideDistance, f.x, pull) + door * (1.1 - 1.1 * ease(12.85, 13.85)),
+        1.43 + 0.63 * pull - 0.32 * door,
+        THREE.MathUtils.lerp(mid + 0.21, f.z + 3.1, pull) - door * 1.32,
+      );
+      focus.set(
+        THREE.MathUtils.lerp(0.41, f.x, pull),
+        1.0 + 0.36 * close + 0.13 * pull + 0.1 * door,
+        THREE.MathUtils.lerp(mid, f.z - 0.82, pull),
+      );
+      camera.position.copy(eye);
+      camera.lookAt(focus);
       renderer.render(scene, camera);
-
-      if (now - lastHudUpdate > 120) {
-        lastHudUpdate = now;
-        setDistanceToGate(Math.max(0, Math.round(distGate)));
-        setMovingDir(k.back ? 'back' : k.fwd ? 'fwd' : 'idle');
-      }
-
-      // Seamless transition straight out into Nursux Village street!
-      if (pz < gateZ - 1.2) {
-        exited = true;
-        playSound('win', mutedRef.current);
-        triggerHaptic('win');
+      if (t >= 16.15 || skip.current) {
         onExitRef.current();
         return;
       }
-
-      if (isSoftwareGl) {
-        window.setTimeout(() => {
-          if (!disposed) rafId = requestAnimationFrame(tick);
-        }, 55);
-      } else {
-        rafId = requestAnimationFrame(tick);
-      }
+      rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
-
     return () => {
       disposed = true;
-      window.clearTimeout(chimeTimer);
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', onResize);
       disposeObject3D(root);
-      roomSignTex.dispose();
       Object.values(textures).forEach((tx) => tx.dispose());
-      envTarget.dispose();
-      pmrem.dispose();
+      sun.shadow.dispose();
       renderer.dispose();
     };
   }, [gender, outfit]);
-
+  const uz = lang === 'uz';
   return (
-    <div className="w-full max-w-5xl rounded-3xl overflow-hidden border-2 border-amber-400/60 bg-slate-950 shadow-2xl flex flex-col">
-      {/* Live 3D Home Interior -> Courtyard -> Auto-Opening Gate Viewport */}
-      <div className="relative h-[430px] sm:h-[500px] w-full">
-        <div ref={containerRef} className="w-full h-full" />
-
-        {/* Big Clear Header */}
-        <div
-          style={{ backgroundColor: 'rgba(15, 23, 42, 0.90)' }}
-          className="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-2xl border border-amber-400/50 text-white"
-        >
-          <div className="text-sm sm:text-base font-black text-amber-300">
-            🏡 {lang === 'uz' ? `1-bosqich · ${displayName}ning uyi (Nursux)` : `Stage 1 · ${displayName}’s Home (Nursukh)`}
-          </div>
-          <div className="text-sm font-extrabold text-sky-200 tabular-nums">
-            {gateOpen
-              ? lang === 'uz'
-                ? '🚪 Darvoza ochildi! Ko‘chaga chiqing →'
-                : '🚪 Gate opened! Step outside →'
-              : lang === 'uz'
-              ? `Darvozagacha: ${distanceToGate} m`
-              : `To gate: ${distanceToGate} m`}
-          </div>
-        </div>
-
-        {/* Interactive Conversation with Grandmother ("Buvijon") — Large Readable Text */}
-        {dialogueStep !== 'done' ? (
-          <div
-            style={{ backgroundColor: 'rgba(15, 23, 42, 0.94)' }}
-            className="absolute bottom-3 left-3 right-3 sm:left-5 sm:right-5 rounded-2xl border-2 border-amber-400 p-4 sm:p-5 space-y-3 shadow-2xl"
-          >
-            {dialogueStep === 'buvijon' ? (
-              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-amber-500/20 border-2 border-amber-400 flex items-center justify-center text-3xl shrink-0">
-                    👵
-                  </div>
-                  <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-black uppercase tracking-wide text-amber-300">
-                      <Heart className="w-4 h-4 text-rose-400 fill-rose-400" />
-                      Buvijon
-                    </div>
-                    <p className="text-base sm:text-xl font-extrabold text-white leading-snug">
-                      &ldquo;Yo&apos;ling yorug&apos; bo&apos;lsin, bolam! Yurtimiz tinch bo&apos;lsin! Safaring bexatar o&apos;tsin!&rdquo;
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    playSound('duo', mutedRef.current);
-                    setDialogueStep('hero');
-                  }}
-                  className="px-5 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm sm:text-base whitespace-nowrap shrink-0 cursor-pointer shadow"
-                >
-                  {lang === 'uz' ? 'Javob berish →' : 'Reply →'}
-                </button>
-              </div>
-            ) : (
-              <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
-                <div className="flex items-start gap-3.5 min-w-0">
-                  <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-sky-500/20 border-2 border-sky-400 flex items-center justify-center text-3xl shrink-0">
-                    {gender === 'boy' ? '👦' : '👧'}
-                  </div>
-                  <div className="space-y-1">
-                    <div className="text-xs sm:text-sm font-black uppercase tracking-wide text-sky-300">
-                      {displayName}
-                    </div>
-                    <p className="text-base sm:text-xl font-extrabold text-white leading-snug">
-                      &ldquo;Rahmat, buvijon! Duoingiz menga kuch beradi!&rdquo;
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setDialogueStep('done')}
-                  className="px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-black text-sm sm:text-base whitespace-nowrap shrink-0 cursor-pointer shadow"
-                >
-                  {lang === 'uz' ? 'Darvoza tomon yurish →' : 'Walk to Gate →'}
-                </button>
-              </div>
-            )}
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setDialogueStep('buvijon')}
-            style={{ backgroundColor: 'rgba(15, 23, 42, 0.90)' }}
-            className="absolute bottom-3 left-3 px-4 py-2.5 rounded-xl border border-amber-400/70 text-amber-200 hover:text-white font-black text-sm flex items-center gap-2 cursor-pointer shadow-lg"
-          >
-            <span>👵</span>
-            <span>{lang === 'uz' ? 'Buvijon bilan suhbatlashish' : 'Talk to Grandmother'}</span>
-          </button>
-        )}
-      </div>
-
-      {/* Large Clear Bottom Controls (Forward, Brake/Reverse, Enter Street) */}
-      <div className="p-3.5 sm:p-4 bg-slate-900 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onPointerDown={() => (keysRef.current.fwd = true)}
-            onPointerUp={() => (keysRef.current.fwd = false)}
-            onPointerLeave={() => (keysRef.current.fwd = false)}
-            className={`px-5 py-3 rounded-xl font-black text-sm sm:text-base flex items-center gap-2 cursor-pointer shadow transition ${
-              movingDir === 'fwd'
-                ? 'bg-emerald-300 text-slate-950'
-                : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-            }`}
-          >
-            <ArrowUp className="w-5 h-5" />
-            {lang === 'uz' ? 'Oldinga (W / ↑)' : 'Walk Forward (W / ↑)'}
-          </button>
-
-          <button
-            type="button"
-            onPointerDown={() => (keysRef.current.back = true)}
-            onPointerUp={() => (keysRef.current.back = false)}
-            onPointerLeave={() => (keysRef.current.back = false)}
-            className={`px-5 py-3 rounded-xl font-black text-sm sm:text-base flex items-center gap-2 cursor-pointer shadow transition ${
-              movingDir === 'back'
-                ? 'bg-rose-300 text-slate-950'
-                : 'bg-rose-500/90 hover:bg-rose-400 text-white'
-            }`}
-          >
-            <ArrowDown className="w-5 h-5" />
-            {lang === 'uz' ? 'Orqaga / Tormoz (S / ↓)' : 'Reverse / Brake (S / ↓)'}
-          </button>
-        </div>
-
+    <section className="fixed inset-0 z-[60] bg-stone-950 text-white overflow-hidden">
+      <div ref={containerRef} className="absolute inset-0" />
+      <div
+        className="absolute inset-x-0 top-0 flex items-center justify-between bg-gradient-to-b from-black/60 to-transparent p-5 pb-10"
+        style={{ paddingTop: 'max(16px,env(safe-area-inset-top))' }}
+      >
+        <span className="tracking-[.24em] text-xs font-semibold">01　/　NURSUX</span>
         <button
-          type="button"
-          onClick={onExitGate}
-          className="px-5 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black text-sm sm:text-base flex items-center gap-2 cursor-pointer shadow"
+          className="rounded-full bg-black/35 border border-white/30 text-sm py-3 px-4"
+          onClick={() => {
+            skip.current = true;
+          }}
         >
-          <Sparkles className="w-4 h-4" />
-          {lang === 'uz' ? 'Nursux ko‘chasiga chiqish →' : 'Step Out to Nursukh →'}
+          {uz ? 'O‘tkazib yuborish' : 'Skip'} →
         </button>
       </div>
-    </div>
+      {beat < 2 && (
+        <div
+          aria-live="polite"
+          className="absolute inset-x-0 bottom-0 text-center bg-gradient-to-t from-black/80 to-transparent pt-12 px-4 pb-[max(24px,env(safe-area-inset-bottom))]"
+        >
+          <p className="text-amber-200 text-sm font-semibold tracking-widest">
+            {beat === 0 ? (uz ? 'BUVIJON' : 'GRANDMA') : displayName}
+          </p>
+          <p className="text-lg sm:text-2xl font-medium">
+            {beat === 0
+              ? uz
+                ? 'Oq yo‘l, bolam. Ilohim, yo‘ling bexatar bo‘lsin.'
+                : 'Safe travels, my dear. May you be protected.'
+              : uz
+                ? 'Rahmat, buvijon. Sizni yaxshi ko‘raman!'
+                : 'Thank you, Grandma. I love you!'}
+          </p>
+        </div>
+      )}
+    </section>
   );
 };

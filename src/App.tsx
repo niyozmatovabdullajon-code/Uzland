@@ -90,7 +90,7 @@ function formatSec(sec: number): string {
 export default function App() {
   const [saved] = useState(loadPlayer);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [screen, setScreen] = useState<ScreenState>('intro');
+  const [screen, setScreen] = useState<ScreenState>('register');
   const [playerName, setPlayerName] = useState(saved.playerName);
   const [gender, setGender] = useState<Gender>(saved.gender);
   const [coins, setCoins] = useState(saved.coins);
@@ -450,7 +450,7 @@ export default function App() {
   const enterStage = (idx: number) => {
     if (idx === 0) {
       resetRunState();
-      setScreen('game');
+      setScreen('gate');
     } else if (idx === 1) startStage2('road');
     else if (idx === 2) startStage3('village_road');
     else if (idx === 3) startStage4('tug_intro');
@@ -562,7 +562,7 @@ export default function App() {
         </div>
       )}
 
-      {(screen === 'intro' || (screen === 'stage6' && stage6Phase === 'qoqon_city')) && (
+      {((screen === 'stage6' && stage6Phase === 'qoqon_city')) && (
         <Journey key={screen} city={screen === 'stage6'} lang={lang} muted={muted}
           girl={gender === 'girl'} chopon={outfit === 'chopon'}
           toggle={() => setMuted(m => !m)} register={handleIntroComplete}
@@ -595,17 +595,17 @@ export default function App() {
           <div className="pointer-events-none absolute inset-0 z-20 flex items-end lg:items-center justify-center lg:justify-end p-3 sm:p-6 lg:pr-12">
             <div
               style={{ backgroundColor: 'rgba(15, 23, 42, 0.72)' }}
-              className="pointer-events-auto w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-3xl border border-white/25 p-5 sm:p-6 space-y-4 shadow-2xl"
+              className="pointer-events-auto w-full max-w-md max-h-[60dvh] lg:max-h-[88dvh] overflow-y-auto rounded-3xl border border-white/25 p-4 sm:p-6 space-y-3 shadow-2xl"
             >
               <div className="space-y-1">
                 <p className="text-xs font-bold text-amber-300 tracking-wide">
                   {copy.tagline}
                 </p>
-                <h1 className="text-4xl font-black tracking-tight text-white">{copy.brand}</h1>
-                <p className="text-xs text-slate-200/90 leading-relaxed">
+                <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-white">{copy.brand}</h1>
+                <p className="hidden lg:block text-xs text-slate-200/90 leading-relaxed">
                   {lang === 'uz'
-                    ? 'Ismingizni yozing va rasmingizni yuklang — chapdagi 3D qahramon darhol o‘zgaradi.'
-                    : 'Enter your name and upload a photo — the live 3D traveler updates immediately.'}
+                    ? 'Ismingizni kiriting. Surat yuklasangiz, u qahramon ko‘krak nishonida ko‘rinadi.'
+                    : 'Enter your name. Your optional photo appears on your traveler’s badge.'}
                 </p>
               </div>
 
@@ -627,7 +627,7 @@ export default function App() {
                 </div>
                 <div className="text-left space-y-1.5 min-w-0">
                   <div className="text-sm font-bold text-amber-300 truncate">
-                    Chust do‘ppisi va milliy ko‘ylak
+                    {lang === 'uz' ? 'Suratli nishon · ixtiyoriy' : 'Photo badge · optional'}
                   </div>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold transition-colors whitespace-nowrap">
                     <Camera className="w-3.5 h-3.5" /> Rasm yuklash
@@ -701,15 +701,9 @@ export default function App() {
                 }}
                 className="w-full py-3.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black flex items-center justify-center gap-2 transition-colors shadow-lg"
               >
-                Darvozadan chiqish <ArrowRight className="w-5 h-5" />
+                {lang === 'uz' ? 'Sayohatni boshlash' : 'Start journey'} <ArrowRight className="w-5 h-5" />
               </button>
 
-              <button
-                onClick={() => setScreen('intro')}
-                className="w-full py-1.5 text-xs text-sky-200 hover:text-white font-semibold transition-colors"
-              >
-                🌍 Koinotdan kirish animatsiyasini qayta ko‘rish
-              </button>
             </div>
           </div>
         </div>
@@ -748,12 +742,12 @@ export default function App() {
                   <span className="text-lg">{gender === 'boy' ? '👦' : '👧'}</span>
                 )}
               </div>
-              <div className="text-xs md:text-sm font-bold text-amber-300 whitespace-nowrap">
-                UZLAND 3D · {displayName} · 1/20 {lang === 'uz' ? 'Nursux' : 'Nursukh'}
+              <div className="text-xs md:text-sm font-bold text-amber-300 truncate max-w-[65vw]">
+                {displayName} · 1/20 {lang === 'uz' ? 'Nursux' : 'Nursukh'}
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-3">
               {missionPhase === 'find_oqsoqol' && (
                 <span className="text-xs font-bold text-amber-200 tabular-nums whitespace-nowrap">
                   Oqsoqolgacha: {distanceLeft}m
@@ -783,7 +777,7 @@ export default function App() {
                 onClick={() => setShowPassportModal(true)}
                 className="px-2.5 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 border border-teal-400/50 text-teal-200 text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <BookOpen className="w-3.5 h-3.5" /> {copy.passportBtn}
+                <BookOpen className="w-4 h-4" /><span className="sr-only sm:not-sr-only">{copy.passportBtn}</span>
               </button>
               <button
                 type="button"
@@ -796,13 +790,13 @@ export default function App() {
                 onClick={() => setShowAdminModal(true)}
                 className="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-extrabold whitespace-nowrap shrink-0 cursor-pointer"
               >
-                ⚙️ {copy.adminBtn}
+                ⚙️ <span className="sr-only sm:not-sr-only">{copy.adminBtn}</span>
               </button>
               <button
                 onClick={() => setShowMapModal(true)}
                 className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <MapPin className="w-3.5 h-3.5 text-amber-400" /> {copy.mapBtn}
+                <MapPin className="w-4 h-4 text-amber-400" /><span className="sr-only sm:not-sr-only">{copy.mapBtn}</span>
               </button>
               <button
                 onClick={() => setMuted(!muted)}
@@ -818,8 +812,7 @@ export default function App() {
           <div className="bg-sky-950/90 border border-sky-500/40 px-4 py-1.5 rounded-xl text-xs md:text-sm flex items-center justify-between gap-2">
             {missionPhase === 'find_oqsoqol' && (
               <span>
-                🧭 3D Oltin strelka bo‘ylab yurib kachalka, ko‘prik va tandir yonidan{' '}
-                <b className="text-amber-300">Oqsoqol</b>ga boring (W/A/S/D)!
+                {lang==='uz' ? 'Oltin o‘q bo‘ylab oqsoqolning oldiga boring.' : 'Follow the golden arrow to the elder.'}
               </span>
             )}
             {missionPhase === 'whisper_cutscene' && (
@@ -853,7 +846,7 @@ export default function App() {
           </div>
 
           {/* True 3D Three.js Viewport */}
-          <div className="relative w-full h-[58vh] min-h-[360px] max-h-[620px] rounded-2xl overflow-hidden border-2 border-amber-500/50 bg-slate-900 shadow-2xl">
+          <div className="relative w-full h-[clamp(285px,calc(100dvh-326px),620px)] sm:h-[58vh] sm:min-h-[360px] max-h-[620px] rounded-2xl overflow-hidden border-2 border-amber-500/50 bg-slate-900 shadow-2xl">
             <Nursux3DView
               gender={gender}
               outfit={outfit}
@@ -945,7 +938,7 @@ export default function App() {
 
           {/* Unified Bottom Control Dock (3D Movement + Camera + Actions) */}
           <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-white/10 px-3 py-2 rounded-2xl">
-            <div className="flex items-center gap-1.5 touch-none select-none">
+            <div className="grid grid-cols-[repeat(4,1fr)_1.25fr] w-full sm:flex sm:w-auto gap-1.5 touch-none select-none">
               <button
                 type="button"
                 onContextMenu={(e) => e.preventDefault()}
@@ -956,7 +949,7 @@ export default function App() {
                 onPointerUp={() => setDpadHold('left', false)}
                 onPointerLeave={() => setDpadHold('left', false)}
                 onPointerCancel={() => setDpadHold('left', false)}
-                className="w-11 h-11 rounded-xl bg-slate-800 active:bg-amber-400 active:text-slate-950 font-black text-base flex items-center justify-center border border-white/15 touch-none select-none"
+                className="w-full sm:w-11 h-11 rounded-xl bg-slate-800 active:bg-amber-400 active:text-slate-950 font-black text-base flex items-center justify-center border border-white/15 touch-none select-none"
               >
                 ◀
               </button>
@@ -970,7 +963,7 @@ export default function App() {
                 onPointerUp={() => setDpadHold('up', false)}
                 onPointerLeave={() => setDpadHold('up', false)}
                 onPointerCancel={() => setDpadHold('up', false)}
-                className="w-11 h-11 rounded-xl bg-slate-800 active:bg-amber-400 active:text-slate-950 font-black text-base flex items-center justify-center border border-white/15 touch-none select-none"
+                className="w-full sm:w-11 h-11 rounded-xl bg-slate-800 active:bg-amber-400 active:text-slate-950 font-black text-base flex items-center justify-center border border-white/15 touch-none select-none"
               >
                 ▲
               </button>
@@ -984,9 +977,9 @@ export default function App() {
                 onPointerUp={() => setDpadHold('down', false)}
                 onPointerLeave={() => setDpadHold('down', false)}
                 onPointerCancel={() => setDpadHold('down', false)}
-                className="px-3.5 h-11 rounded-xl bg-rose-950/90 hover:bg-rose-900 active:bg-rose-400 active:text-slate-950 text-rose-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1 border border-rose-400/50 touch-none select-none whitespace-nowrap"
+                className="px-1 sm:px-3.5 h-11 rounded-xl bg-rose-950/90 hover:bg-rose-900 active:bg-rose-400 active:text-slate-950 text-rose-100 font-black text-xs sm:text-sm flex items-center justify-center gap-1 border border-rose-400/50 touch-none select-none whitespace-nowrap"
               >
-                ▼ {lang === 'uz' ? 'Orqaga / Tormoz' : 'Brake / Reverse'}
+                ▼ <span className="sr-only sm:not-sr-only">{lang === 'uz' ? 'Orqaga / Tormoz' : 'Brake / Reverse'}</span>
               </button>
               <button
                 type="button"
@@ -998,13 +991,13 @@ export default function App() {
                 onPointerUp={() => setDpadHold('right', false)}
                 onPointerLeave={() => setDpadHold('right', false)}
                 onPointerCancel={() => setDpadHold('right', false)}
-                className="w-11 h-11 rounded-xl bg-slate-800 active:bg-amber-400 active:text-slate-950 font-black text-base flex items-center justify-center border border-white/15 touch-none select-none"
+                className="w-full sm:w-11 h-11 rounded-xl bg-slate-800 active:bg-amber-400 active:text-slate-950 font-black text-base flex items-center justify-center border border-white/15 touch-none select-none"
               >
                 ▶
               </button>
               <button
                 onClick={() => nursuxControlsRef.current?.toggleHide()}
-                className={`ml-1 px-3 h-11 rounded-xl font-extrabold text-xs flex items-center gap-1.5 border transition-colors ${
+                className={`justify-center px-1 sm:px-3 h-11 rounded-xl font-extrabold text-xs flex items-center gap-1.5 border transition-colors ${
                   isHidden
                     ? 'bg-emerald-400 text-slate-950 border-emerald-200 shadow-lg'
                     : nearHideSpot
@@ -1012,24 +1005,24 @@ export default function App() {
                     : 'bg-slate-800 border-white/15 text-emerald-200'
                 }`}
               >
-                <EyeOff className="w-4 h-4" /> {isHidden ? 'CHIQISH' : 'YASHIRINISH (H)'}
+                <EyeOff className="w-4 h-4" /> <span className="sr-only sm:not-sr-only">{isHidden ? 'CHIQISH' : 'YASHIRINISH (H)'}</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2 touch-none">
+            <div className="grid grid-cols-2 w-full sm:flex sm:w-auto items-center gap-2 touch-none">
               <button
                 onPointerDown={() => nursuxControlsRef.current?.jump()}
-                className="px-4 h-11 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg"
+                className="justify-center px-2 sm:px-4 h-11 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-black text-xs flex items-center gap-1.5 shadow-lg"
               >
-                <ArrowUp className="w-4 h-4" /> SAKRASH (Space)
+                <ArrowUp className="w-4 h-4" /> {lang==='uz'?'Sakrash':'Jump'}
               </button>
               <button
                 onClick={() => nursuxControlsRef.current?.dash()}
                 disabled={dashCooldown > 0}
-                className="px-4 h-11 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 disabled:opacity-40 font-black text-xs flex items-center gap-1.5 shadow-lg"
+                className="justify-center px-2 sm:px-4 h-11 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 disabled:opacity-40 font-black text-xs flex items-center gap-1.5 shadow-lg"
               >
                 <Zap className="w-4 h-4" />{' '}
-                {dashCooldown > 0 ? `${dashCooldown}s` : 'TEZLANISH (Shift)'}
+                {dashCooldown > 0 ? `${dashCooldown}s` : (lang==='uz'?'Tezlanish':'Dash')}
               </button>
             </div>
           </div>
