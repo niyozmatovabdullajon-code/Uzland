@@ -1,3 +1,4 @@
+import { crossing, deckAt, constrainRails, villageSpeed } from './bridge';
 import {traveler} from './traveler';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
@@ -42,7 +43,6 @@ import {
   createTandoor3D,
   createTreasureChest3D,
   createWaterPump3D,
-  createWoodenBridge3D,
 } from './models';
 
 export type DirectionKey = 'up' | 'down' | 'left' | 'right';
@@ -247,7 +247,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.88;
-    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(isSoftwareGl ? .82 : Math.min(window.devicePixelRatio, 1.5));
     renderer.shadowMap.enabled = !isSoftwareGl;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -677,7 +677,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       }
 
       for (const bx of c.bridges) {
-        const bridge = createWoodenBridge3D(textures, c.bridgeWidth, c.depth + 1.1);
+        const bridge = crossing(c, textures);
         bridge.position.set(bx, 0, c.z);
         worldGroup.add(bridge);
       }
@@ -1403,34 +1403,12 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
     let disposed = false;
     let lastNow = performance.now();
     let elapsed = 0;
-    let heldSeconds = 0;
     let overlayTick = 0;
 
-    function afterDraw(cb: () => void) {
-      const gl = renderer.getContext() as WebGL2RenderingContext;
-      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-      gl.flush();
-      const poll = () => {
-        if (disposed) {
-          if (sync) gl.deleteSync(sync);
-          return;
-        }
-        const st = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
-        if (st === gl.UNSIGNALED) {
-          frameId = window.setTimeout(poll, 5);
-        } else {
-          if (sync) gl.deleteSync(sync);
-          frameId = window.setTimeout(cb, 80);
-        }
-      };
-      frameId = window.setTimeout(poll, 5);
-    }
-
-    const tick = () => {
-      if (disposed) return;
-      const now = performance.now();
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastNow) / 1000));
-      lastNow = now;
+    const shadowAxis = new THREE.Vector3(0, 0, 1);
+    const shadowNormal = new THREE.Vector3();
+    const vertical = new THREE.Vector3(0, 1, 0);
+    const simulate = (dt: number) => {
       elapsed += dt;
       const beforeX = state.px, beforeZ = state.pz;
 
@@ -1527,12 +1505,8 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
           dirZ = 0;
         }
 
-        // Start at a measured walk, then accelerate on sustained input. Preserve the chase balance.
-        heldSeconds = dirLen > 0.01 && !hidingNow ? heldSeconds + dt : 0;
-        const fullSpeed = hasTurbo ? 6.85 : 6.2;
-        const baseSpeed = phase === 'find_oqsoqol' && state.dashTimer <= 0
-          ? THREE.MathUtils.lerp(1.65, fullSpeed, THREE.MathUtils.smoothstep(heldSeconds, 2.25, 3.45))
-          : fullSpeed;
+        const baseSpeed = villageSpeed(hasTurbo);
+        if (deckAt(state.px, state.pz)) state.waterSlowTimer = 0;
         const mult =
           state.dashTimer > 0
             ? 1.78
@@ -1559,7 +1533,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
             state.pz + state.vz * dt,
             0.48
           );
-          state.px = resolved.x;
+          state.px = constrainRails(state.px, resolved.x, resolved.z);
           state.pz = resolved.z;
 
           if (state.py <= 0.06) {
@@ -1902,7 +1876,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
               }
             }
 
-            ch.rig.root.position.set(ch.x, 0, ch.z);
+            ch.rig.root.position.set(ch.x, deckAt(ch.x, ch.z)?.height ?? 0, ch.z);
             ch.rig.root.rotation.y = ch.facingYaw;
             const swing =
               ch.aiState === 'searching' || ch.aiState === 'respotting'
@@ -2074,7 +2048,9 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       }
 
       // 20. Update Hero 3D Rig & Limb Animation
-      hero.root.position.set(state.px, state.py, state.pz);
+      const deck = deckAt(state.px, state.pz);
+      const ground = deck?.height ?? 0;
+      hero.root.position.set(state.px, ground + state.py, state.pz);
       hero.root.rotation.y = state.playerYaw;
       const moveSpeed = Math.min(12.2, Math.hypot(state.px - beforeX, state.pz - beforeZ) / dt);
       const inAir = state.py > 0.12;
@@ -2089,6 +2065,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       }
       if (footfall && state.py <= 0.06) playSound('step', isMuted);
       hero.contactShadow.position.y = -state.py + 0.025;
+      hero.contactShadow.quaternion.setFromUnitVectors(shadowAxis, shadowNormal.set(0, 1, -(deck?.slope ?? 0)).normalize().applyAxisAngle(vertical, -state.playerYaw));
       const shScale = Math.max(0.55, 1 - state.py * 0.18);
       hero.contactShadow.scale.setScalar(shScale);
 
@@ -2100,7 +2077,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
         const arrowZ = state.pz + Math.cos(state.playerYaw) * 0.3;
         goldenArrow.position.set(
           arrowX,
-          state.py + 2.45 + Math.sin(elapsed * 4.5) * 0.12,
+          ground + state.py + 2.45 + Math.sin(elapsed * 4.5) * 0.12,
           arrowZ
         );
         goldenArrow.rotation.y = Math.atan2(targetPos.x - state.px, targetPos.z - state.pz);
@@ -2173,7 +2150,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
         const shoulderRight = camera.aspect < .85 ? .34 : .64;
         _vCamTarget.set(
           state.px + sinCam * distBack + cosCam * shoulderRight,
-          state.py + 2.24,
+          ground * .6 + state.py + 2.24,
           state.pz + cosCam * distBack - sinCam * shoulderRight
         );
         _vCamTarget.x = Math.max(-(VILLAGE_HALF_W - 1.5), Math.min(VILLAGE_HALF_W - 1.5, _vCamTarget.x));
@@ -2181,7 +2158,7 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
 
         _vLookTarget.set(
           state.px - sinCam * 2.1 + cosCam * 0.35,
-          state.py + 1.45,
+          ground * .6 + state.py + 1.45,
           state.pz - cosCam * 2.1 - sinCam * 0.35
         );
         const targetFov = state.dashTimer > 0 ? 61 : 54;
@@ -2316,17 +2293,27 @@ export const Nursux3DView: React.FC<Nursux3DViewProps> = ({
       });
 
       composer.setEffects(dashAmt, 0);
-      composer.render();
-      if (isSoftwareGl) afterDraw(tick);
-      else frameId = requestAnimationFrame(tick);
     };
 
-    if (isSoftwareGl) frameId = window.setTimeout(tick, 16);
-    else frameId = requestAnimationFrame(tick);
+    // Slow renderers must not slow the simulation or skip collision checks.
+    const tick = (now: number) => {
+      if (disposed) return;
+      const seconds = Math.min(.25, Math.max(.001, (now - lastNow) / 1000));
+      lastNow = now;
+      if (!document.hidden) {
+        const steps = Math.ceil(seconds * 60);
+        for (let i = 0; i < steps; i++) simulate(seconds / steps);
+        composer.render();
+      }
+      frameId = requestAnimationFrame(tick);
+    };
+    const resetClock = () => { lastNow = performance.now(); };
+    document.addEventListener('visibilitychange', resetClock);
+    frameId = requestAnimationFrame(tick);
 
-    // 25. Clean Resource Disposal
     return () => {
       disposed = true;
+      document.removeEventListener("visibilitychange", resetClock);
       cancelAnimationFrame(frameId);
       clearTimeout(frameId);
 

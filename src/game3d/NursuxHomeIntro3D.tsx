@@ -305,11 +305,8 @@ export const NursuxHomeIntro3D: React.FC<NursuxHomeIntro3DProps> = ({
       const now = performance.now(),
         dt = document.hidden ? 0 : Math.min(0.12, (now - prevTime) * 0.001);
       prevTime = now;
-      // Give the courtyard walk time for a full weight transfer on each step.
       const old = farewell(t);
-      const measured =
-        THREE.MathUtils.smoothstep(t, 5.84, 6.65) * (1 - THREE.MathUtils.smoothstep(t, 11.52, 12.4));
-      t += dt * (1 - 0.32 * measured);
+      t += dt;
       const f = farewell(t);
       const speed = Math.hypot(f.x - old.x, f.z - old.z) / Math.max(0.001, dt);
       hero.root.position.set(f.x, 0.061, f.z);
