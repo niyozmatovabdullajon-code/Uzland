@@ -27,47 +27,29 @@ import { TouristPassport } from './components/ui/TouristPassport';
 import { AdminPanel } from './components/ui/AdminPanel';
 import { DistrictMiniTaskBar } from './game/DistrictMiniTaskBar';
 import { playSound } from './game/sound';
-import { IntroSpaceCanvas } from './game/IntroSpaceCanvas';
-import { StartMenu3DView } from './game3d/StartMenu3DView';
-import { DirectionKey, Nursux3DControls, Nursux3DView } from './game3d/Nursux3DView';
-import {
-  OqmasjidStage2View,
-  Stage2Controls,
-  Stage2Phase,
-  Stage2Scoreboard,
-  Stage2Stats,
-  Stage2Target,
-} from './game3d/OqmasjidStage2View';
-import {
-  Stage3Controls,
-  Stage3HudState,
-  Stage3Phase,
-  Stage3Target,
-  YaypanStage3View,
-} from './game3d/YaypanStage3View';
-import {
-  FurqatStage4View,
-  Stage4Controls,
-  Stage4HudState,
-  Stage4Phase,
-  Stage4Target,
-} from './game3d/FurqatStage4View';
-import {
-  QoqonStage6View,
-  Stage6Controls,
-  Stage6HudState,
-  Stage6Phase,
-  Stage6Target,
-} from './game3d/QoqonStage6View';
-import {
-  FerganaQuickStageControls,
-  FerganaQuickStageView,
-} from './game/FerganaQuickStageView';
-import { NursuxHomeIntro3D } from './game3d/NursuxHomeIntro3D';
-import { DangaraStage7View } from './game3d/DangaraStage7View';
-import { UchkoprikStage8View } from './game3d/UchkoprikStage8View';
-import { BuyrakStage8Part2View } from './game3d/BuyrakStage8Part2View';
+import Journey from './kokand/Journey';
+import { RoyalArcheryModal } from './game/RoyalArcheryModal';
+
+import type { DirectionKey, Nursux3DControls } from './game3d/Nursux3DView';
+import type { Stage2Controls, Stage2Phase, Stage2Scoreboard, Stage2Stats, Stage2Target } from './game3d/OqmasjidStage2View';
+import type { Stage3Controls, Stage3HudState, Stage3Phase, Stage3Target } from './game3d/YaypanStage3View';
+import type { Stage4Controls, Stage4HudState, Stage4Phase, Stage4Target } from './game3d/FurqatStage4View';
+import type { Stage6Controls, Stage6HudState, Stage6Phase, Stage6Target } from './game3d/QoqonStage6View';
+import type { FerganaQuickStageControls } from './game/FerganaQuickStageView';
+
 import { CHEST_POS, HidingSpot3D, OQSOQOL_POS, PLAYER_START } from './game3d/worldLayout';
+
+const StartMenu3DView = React.lazy(() => import('./game3d/StartMenu3DView').then(m => ({ default: m.StartMenu3DView })));
+const Nursux3DView = React.lazy(() => import('./game3d/Nursux3DView').then(m => ({ default: m.Nursux3DView })));
+const OqmasjidStage2View = React.lazy(() => import('./game3d/OqmasjidStage2View').then(m => ({ default: m.OqmasjidStage2View })));
+const YaypanStage3View = React.lazy(() => import('./game3d/YaypanStage3View').then(m => ({ default: m.YaypanStage3View })));
+const FurqatStage4View = React.lazy(() => import('./game3d/FurqatStage4View').then(m => ({ default: m.FurqatStage4View })));
+const QoqonStage6View = React.lazy(() => import('./game3d/QoqonStage6View').then(m => ({ default: m.QoqonStage6View })));
+const FerganaQuickStageView = React.lazy(() => import('./game/FerganaQuickStageView').then(m => ({ default: m.FerganaQuickStageView })));
+const NursuxHomeIntro3D = React.lazy(() => import('./game3d/NursuxHomeIntro3D').then(m => ({ default: m.NursuxHomeIntro3D })));
+const DangaraStage7View = React.lazy(() => import('./game3d/DangaraStage7View').then(m => ({ default: m.DangaraStage7View })));
+const UchkoprikStage8View = React.lazy(() => import('./game3d/UchkoprikStage8View').then(m => ({ default: m.UchkoprikStage8View })));
+const BuyrakStage8Part2View = React.lazy(() => import('./game3d/BuyrakStage8Part2View').then(m => ({ default: m.BuyrakStage8Part2View })));
 
 const FERGANA_STAGES = [
   '1. Nursux qishlog‘i',
@@ -549,7 +531,7 @@ export default function App() {
       )}
 
       {(screen === 'intro' || screen === 'register' || screen === 'gate' || screen === 'treasure') && (
-        <div className="fixed top-3 right-3 z-40 flex items-center gap-1.5 sm:gap-2">
+        <div className="fixed top-[max(16px,env(safe-area-inset-top))] right-[max(12px,env(safe-area-inset-right))] z-40 flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setShowPassportModal(true)}
@@ -580,17 +562,18 @@ export default function App() {
         </div>
       )}
 
-      {/* 1. CINEMATIC SPACE-TO-NURSUX INTRO */}
-      {screen === 'intro' && (
-        <div className="relative w-full max-w-4xl aspect-video rounded-3xl border border-amber-500/40 bg-slate-950 overflow-hidden shadow-2xl">
-          <IntroSpaceCanvas onComplete={handleIntroComplete} />
-          <button
-            onClick={() => setScreen('register')}
-            className="absolute bottom-4 right-4 z-20 text-xs font-bold bg-slate-950/85 hover:bg-slate-900 text-amber-200 border border-amber-400/40 px-4 py-2 rounded-lg transition-colors whitespace-nowrap"
-          >
-            O‘tkazib yuborish →
-          </button>
-        </div>
+      {(screen === 'intro' || (screen === 'stage6' && stage6Phase === 'qoqon_city')) && (
+        <Journey key={screen} city={screen === 'stage6'} lang={lang} muted={muted}
+          girl={gender === 'girl'} chopon={outfit === 'chopon'}
+          toggle={() => setMuted(m => !m)} register={handleIntroComplete}
+          archery={() => setStage6Phase('archery')} />
+      )}
+      {screen === 'stage6' && stage6Phase === 'archery' && (
+        <RoyalArcheryModal lang={lang} muted={muted} onPass={() => {
+          setStage6Phase('finished');
+          handleCoinsDelta(300);
+          playSound('win', muted);
+        }} />
       )}
 
       {/* 2. LIVE 3D START SCREEN & GLASSMORPHISM CHARACTER CREATOR */}
@@ -2422,7 +2405,7 @@ export default function App() {
       )}
 
       {/* 8.5 STAGE 6: QO'QON (GORSKIY -> ARDAXSHON -> QO'QONBOY -> BEKOBOD -> XUDOYORXON O'RDASI) */}
-      {screen === 'stage6' && (
+      {screen === 'stage6' && stage6Phase !== 'qoqon_city' && stage6Phase !== 'archery' && (
         <div className="w-full max-w-6xl flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-900 border border-amber-500/35 px-4 py-2 rounded-2xl">
             <div className="flex items-center gap-2.5">
@@ -2503,7 +2486,7 @@ export default function App() {
           </div>
 
           <div className="relative w-full h-[58vh] min-h-[360px] max-h-[620px] rounded-2xl overflow-hidden border-2 border-amber-500/50 bg-slate-900 shadow-2xl">
-            <QoqonStage6View
+            {stage6Phase !== 'finished' && <QoqonStage6View
               gender={gender}
               outfit={outfit}
               speedBoosted={speedBoosted}
@@ -2518,7 +2501,7 @@ export default function App() {
               onCoinsDelta={handleCoinsDelta}
               onDashCooldownChange={setStage6DashCooldown}
               onToast={showToast}
-            />
+            />}
 
             {stage6Phase === 'finished' && (
               <div
@@ -2532,7 +2515,7 @@ export default function App() {
                   <Sparkles className="w-10 h-10 text-amber-400 mx-auto" />
                   <div>
                     <h3 className="text-xl md:text-2xl font-black text-amber-300">
-                      XUDOYORXON O‘RDASIGA YETIB KELDINGIZ! (+250 🪙)
+                      XUDOYORXON O‘RDASIGA YETIB KELDINGIZ! (+300 🪙)
                     </h3>
                     <p className="text-xs text-emerald-300 font-bold mt-1">
                       6-Bosqich: Qo‘qon shahri muvaffaqiyatli yakunlandi · Jami: {coins} 🪙
@@ -2567,7 +2550,7 @@ export default function App() {
             <div className="flex items-center gap-1.5 touch-none select-none">
               <button
                 type="button"
-                disabled={stage6Phase !== 'highway' && stage6Phase !== 'qoqon_city'}
+                disabled={stage6Phase !== 'highway'}
                 onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   e.preventDefault();
@@ -2582,7 +2565,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                disabled={stage6Phase !== 'highway' && stage6Phase !== 'qoqon_city'}
+                disabled={stage6Phase !== 'highway'}
                 onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   e.preventDefault();
@@ -2597,7 +2580,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                disabled={stage6Phase !== 'highway' && stage6Phase !== 'qoqon_city'}
+                disabled={stage6Phase !== 'highway'}
                 onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   e.preventDefault();
@@ -2612,7 +2595,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                disabled={stage6Phase !== 'highway' && stage6Phase !== 'qoqon_city'}
+                disabled={stage6Phase !== 'highway'}
                 onContextMenu={(e) => e.preventDefault()}
                 onPointerDown={(e) => {
                   e.preventDefault();
@@ -2637,7 +2620,7 @@ export default function App() {
               </button>
               <button
                 type="button"
-                disabled={stage6Phase !== 'highway' && stage6Phase !== 'qoqon_city'}
+                disabled={stage6Phase !== 'highway'}
                 onPointerDown={() => stage6ControlsRef.current?.jump()}
                 className="px-4 h-11 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 disabled:opacity-40 font-black text-xs flex items-center gap-1.5 shadow-lg"
               >
@@ -2646,7 +2629,7 @@ export default function App() {
               <button
                 type="button"
                 disabled={
-                  (stage6Phase !== 'highway' && stage6Phase !== 'qoqon_city') ||
+                  (stage6Phase !== 'highway') ||
                   stage6DashCooldown > 0
                 }
                 onClick={() => stage6ControlsRef.current?.dash()}
